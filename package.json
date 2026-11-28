@@ -1,0 +1,55 @@
+{
+  "name": "nitvi",
+  "productName": "Nitvi",
+  "version": "0.1.0",
+  "description": "Nitvi - a free, open-source video editor for Mac and Windows with editing, color grading, audio mixing and export.",
+  "main": "main.js",
+  "author": "Nitvi contributors",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.nitvi.editor",
+    "productName": "Nitvi",
+    "files": [
+      "main.js",
+      "preload.js",
+      "ffmpeg.js",
+      "src/**/*",
+      "build/icon.png",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.video",
+      "icon": "build/icon.png"
+    }
+  }
+}

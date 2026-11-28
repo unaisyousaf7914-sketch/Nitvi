@@ -1,0 +1,40 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+contextBridge.exposeInMainWorld('nitvi', {
+  platform: process.platform,
+  importDialog: () => ipcRenderer.invoke('dialog:importMedia'),
+  importFolderDialog: () => ipcRenderer.invoke('dialog:importFolder'),
+  probe: (file) => ipcRenderer.invoke('media:probe', file),
+  makeProxy: (info, id) => ipcRenderer.invoke('media:proxy', info, id),
+  stabilize: (info, smoothing, id) => ipcRenderer.invoke('media:stabilize', info, smoothing, id),
+  cancelStabilize: () => ipcRenderer.invoke('media:cancelStabilize'),
+  exists: (file) => ipcRenderer.invoke('media:exists', file),
+  openLut: () => ipcRenderer.invoke('dialog:openLut'),
+  readText: (file) => ipcRenderer.invoke('file:readText', file),
+  saveProject: (json, filePath) => ipcRenderer.invoke('project:save', json, filePath),
+  openProject: () => ipcRenderer.invoke('project:open'),
+  defaultDir: () => ipcRenderer.invoke('app:defaultDir'),
+  chooseAvatar: (userId) => ipcRenderer.invoke('profile:chooseAvatar', userId),
+  exportDefaultPath: (name, ext) => ipcRenderer.invoke('export:defaultPath', name, ext),
+  listProjects: () => ipcRenderer.invoke('projects:list'),
+  openProjectPath: (p) => ipcRenderer.invoke('project:openPath', p),
+  statPath: (p) => ipcRenderer.invoke('project:statPath', p),
+  uniqueProjectPath: (name) => ipcRenderer.invoke('project:uniquePath', name),
+  deleteProject: (p) => ipcRenderer.invoke('project:delete', p),
+  exportPath: (name, ext) => ipcRenderer.invoke('dialog:exportPath', name, ext),
+  exportStart: (opts) => ipcRenderer.invoke('export:start', opts),
+  exportFrame: (data) => ipcRenderer.invoke('export:frame', data),
+  exportFinish: () => ipcRenderer.invoke('export:finish'),
+  exportCancel: () => ipcRenderer.invoke('export:cancel'),
+  showItem: (p) => ipcRenderer.invoke('shell:showItem', p),
+  confirmClose: (dirty) => ipcRenderer.invoke('app:confirmClose', dirty),
+  confirm: (message, detail) => ipcRenderer.invoke('dialog:confirm', message, detail),
+  pathForFile: (file) => webUtils.getPathForFile(file),
+  onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
+  onProxyProgress: (cb) => ipcRenderer.on('media:proxy-progress', (_e, id, p) => cb(id, p)),
+  onRequestClose: (cb) => ipcRenderer.on('app:request-close', () => cb()),
+  test: process.env.NITVI_SELFTEST ? {
+    shot: (file) => ipcRenderer.invoke('test:shot', file),
+    quit: () => ipcRenderer.invoke('test:quit')
+  } : null
+});

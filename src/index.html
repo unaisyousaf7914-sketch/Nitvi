@@ -1,0 +1,219 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: media: data: blob:; img-src 'self' file: media: data: blob:; media-src 'self' media: blob: data:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file:; connect-src 'self' media: data: blob:; font-src 'self' file: data:" />
+  <title>Nitvi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="page-edit">
+  <!-- Top bar -->
+  <header id="topbar">
+    <div class="brand"><img class="logo-img" src="icon.png" alt="" /><span>Nitvi</span></div>
+    <div class="top-actions">
+      <button id="btnHome" title="Home: your projects" data-icon="home" data-label="Home"></button>
+      <span class="sep"></span>
+      <button id="btnNew" title="New project (Ctrl+N)" data-icon="file" data-label="New"></button>
+      <button id="btnOpen" title="Open project (Ctrl+O)" data-icon="folder" data-label="Open"></button>
+      <button id="btnSave" title="Save project (Ctrl+S)" data-icon="save" data-label="Save"></button>
+      <span class="sep"></span>
+      <button id="btnUndo" title="Undo (Ctrl+Z)" data-icon="undo"></button>
+      <button id="btnRedo" title="Redo (Ctrl+Shift+Z)" data-icon="redo"></button>
+    </div>
+    <div id="projectName" title="Project name">Untitled Project</div>
+    <div class="top-right">
+      <span id="projectInfo"></span>
+      <div class="user-chip" id="userChip" title="Switch user"></div>
+      <button id="btnGuide" title="Open the guide (F1)" data-icon="book" data-label="Guide"></button>
+      <button id="btnSettings" title="Project settings" data-icon="settings" data-label="Settings"></button>
+    </div>
+  </header>
+
+  <main id="workspace">
+    <!-- ===== MEDIA POOL (used by Media + Edit pages) ===== -->
+    <section id="mediaPanel" class="panel">
+      <div class="panel-head">
+        <div class="tabs" id="poolTabs">
+          <button data-tab="media" class="active">Media Pool</button>
+          <button data-tab="fx">Effects</button>
+        </div>
+        <div class="panel-tools">
+          <input id="mediaSearch" type="search" placeholder="Search" />
+          <button id="btnImportFolder" title="Import a whole folder" data-icon="folder"></button>
+          <button id="btnImport" class="primary" title="Import media (Ctrl+I)" data-icon="import" data-label="Import"></button>
+        </div>
+      </div>
+      <div id="mediaGrid" class="media-grid">
+        <div class="empty-hint" id="mediaEmpty">Drop video, audio or image files here<br/>or click <b>+ Import</b></div>
+      </div>
+      <div id="fxLibrary" class="fx-library"></div>
+      <div class="panel-foot">
+        <button id="btnAddTitle" title="Add a text title at the playhead (Ctrl+T)" data-icon="title" data-label="Title"></button>
+        <button id="btnAddSolid" title="Add a solid color clip" data-icon="solid" data-label="Solid"></button>
+        <button id="btnAddAdj" title="Add an adjustment clip that grades everything below it" data-icon="adjust" data-label="Adjustment"></button>
+        <input id="thumbSize" type="range" min="56" max="180" value="68" title="Thumbnail size (zoom)" />
+      </div>
+    </section>
+
+    <!-- ===== MEDIA PAGE metadata ===== -->
+    <section id="metaPanel" class="panel">
+      <div class="panel-head"><span>Clip Info</span></div>
+      <div id="metaBody" class="meta-body"><div class="muted">Select a clip in the media pool.</div></div>
+    </section>
+
+    <!-- ===== VIEWER ===== -->
+    <section id="viewerPanel" class="panel">
+      <div class="panel-head">
+        <span id="viewerTitle">Timeline Viewer</span>
+        <div class="panel-tools">
+          <select id="viewerZoom" title="Viewer zoom">
+            <option value="fit">Fit</option><option value="0.5">50%</option><option value="1">100%</option>
+          </select>
+          <button id="btnSafe" class="toggle" title="Show title-safe guides" data-icon="guides" data-label="Guides"></button>
+        </div>
+      </div>
+      <div id="viewerWrap">
+        <div id="viewerStage">
+          <canvas id="viewer"></canvas>
+          <canvas id="guides"></canvas>
+        </div>
+      </div>
+      <div id="transport">
+        <span id="tcCurrent" class="tc">00:00:00:00</span>
+        <div class="transport-btns">
+          <button id="btnStart" title="Go to start (Home)" data-icon="start"></button>
+          <button id="btnPrevFrame" title="Previous frame (Left)" data-icon="prev"></button>
+          <button id="btnPlay" class="play" title="Play / Pause (Space)" data-icon="play"></button>
+          <button id="btnNextFrame" title="Next frame (Right)" data-icon="next"></button>
+          <button id="btnEnd" title="Go to end (End)" data-icon="end"></button>
+          <button id="btnLoop" class="toggle" title="Loop playback" data-icon="loop"></button>
+        </div>
+        <span id="tcDuration" class="tc muted">00:00:00:00</span>
+      </div>
+    </section>
+
+    <!-- ===== INSPECTOR (Edit) ===== -->
+    <section id="inspectorPanel" class="panel">
+      <div class="panel-head"><span>Inspector</span></div>
+      <div id="inspectorBody" class="inspector"><div class="muted pad">Select a clip on the timeline.</div></div>
+    </section>
+
+    <!-- ===== FUSION (node compositing) ===== -->
+    <section id="fusionPanel" class="panel">
+      <div class="panel-head"><span id="fusionTitle">Fusion</span><span class="muted small">Drag nodes · Wheel to zoom · Right-click or Shift+Space to add a tool</span></div>
+      <div id="fusionTools" class="fu-toolbar"></div>
+      <div id="fusionCanvas"><div id="fusionWorld"></div></div>
+    </section>
+    <section id="fusionInspectorPanel" class="panel">
+      <div class="panel-head"><span>Node Inspector</span></div>
+      <div id="fusionInspector" class="inspector"></div>
+    </section>
+
+    <!-- ===== SCOPES (Color) ===== -->
+    <section id="scopesPanel" class="panel">
+      <div class="panel-head">
+        <span>Scopes</span>
+        <div class="panel-tools">
+          <select id="scopeMode">
+            <option value="parade">RGB Parade</option>
+            <option value="waveform">Waveform</option>
+            <option value="histogram">Histogram</option>
+            <option value="vectorscope">Vectorscope</option>
+          </select>
+        </div>
+      </div>
+      <canvas id="scope"></canvas>
+    </section>
+
+    <!-- ===== COLOR CONTROLS ===== -->
+    <section id="colorPanel" class="panel">
+      <div class="panel-head">
+        <span id="colorTitle">Color</span>
+        <div class="panel-tools">
+          <button id="btnColorCopy" title="Copy grade">Copy Grade</button>
+          <button id="btnColorPaste" title="Paste grade to selected clip">Paste Grade</button>
+          <button id="btnColorReset" title="Reset grade">Reset</button>
+          <button id="btnBypass" class="toggle" title="Bypass grade (compare)">Bypass</button>
+        </div>
+      </div>
+      <div id="colorBody" class="color-body"></div>
+      <div id="colorStrip" class="color-strip"></div>
+    </section>
+
+    <!-- ===== MIXER (Audio) ===== -->
+    <section id="mixerPanel" class="panel">
+      <div class="panel-head"><span>Mixer</span></div>
+      <div id="mixerBody" class="mixer"></div>
+    </section>
+
+    <!-- ===== DELIVER ===== -->
+    <section id="deliverPanel" class="panel">
+      <div class="panel-head"><span>Render Settings</span></div>
+      <div id="deliverBody" class="deliver"></div>
+    </section>
+
+    <!-- ===== TIMELINE ===== -->
+    <section id="timelinePanel" class="panel">
+      <div class="timeline-toolbar">
+        <div class="tool-group">
+          <button id="toolSelect" class="tool active" title="Selection tool (A)" data-icon="select" data-label="Select"></button>
+          <button id="toolBlade" class="tool" title="Blade tool (B)" data-icon="blade" data-label="Blade"></button>
+        </div>
+        <div class="tool-group">
+          <button id="btnSplit" title="Split at playhead (Ctrl+B)" data-icon="split" data-label="Split"></button>
+          <button id="btnDelete" title="Delete selected (Delete)" data-icon="trash" data-label="Delete"></button>
+          <button id="btnRipple" title="Ripple delete (Shift+Delete)" data-icon="ripple" data-label="Ripple Delete"></button>
+          <button id="btnLink" title="Link/unlink selected clips (Ctrl+L)" data-icon="link" data-label="Link"></button>
+          <button id="btnMarker" title="Add marker (M)" data-icon="marker" data-label="Marker"></button>
+        </div>
+        <div class="tool-group">
+          <button id="btnSnap" class="toggle active" title="Snapping (N)" data-icon="snap" data-label="Snap"></button>
+          <button id="btnRippleMode" class="toggle" title="Ripple editing: trimming shifts later clips" data-icon="rippleMode" data-label="Ripple"></button>
+        </div>
+        <div class="tool-group right">
+          <button id="btnAddV" title="Add video track" data-icon="plus" data-label="V"></button>
+          <button id="btnAddA" title="Add audio track" data-icon="plus" data-label="A"></button>
+          <span class="muted">Zoom</span>
+          <input id="zoomSlider" type="range" min="5" max="400" value="60" />
+          <button id="btnZoomFit" title="Zoom to fit (Shift+Z)" data-icon="fit" data-label="Fit"></button>
+        </div>
+      </div>
+      <div id="timeline">
+        <div id="trackHeaders">
+          <div class="ruler-spacer"></div>
+          <div id="trackHeadersInner"></div>
+        </div>
+        <div id="tlScroll">
+          <div id="tlContent">
+            <canvas id="ruler"></canvas>
+            <div id="tracks"></div>
+            <div id="playhead"><div class="ph-head"></div></div>
+            <div id="snapLine"></div>
+            <div id="marquee"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Page bar -->
+  <nav id="pagebar">
+    <button data-page="media" data-icon="media" data-label="Media"></button>
+    <button data-page="edit" class="active" data-icon="edit" data-label="Edit"></button>
+    <button data-page="fusion" data-icon="nodes" data-label="Fusion"></button>
+    <button data-page="color" data-icon="color" data-label="Color"></button>
+    <button data-page="audio" data-icon="audio" data-label="Audio"></button>
+    <button data-page="deliver" data-icon="deliver" data-label="Deliver"></button>
+  </nav>
+
+  <div id="splash"><div class="splash-inner"><img src="icon.png" alt="" /><h1>Nitvi</h1><div class="splash-sub">Free video editor</div><div class="splash-bar"><i></i></div></div></div>
+  <div id="profiles"></div>
+  <div id="home"></div>
+  <div id="guide"></div>
+  <div id="toast"></div>
+  <div id="modalRoot"></div>
+  <div id="ctxMenu" class="ctx-menu"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
