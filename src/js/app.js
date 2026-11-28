@@ -2,8 +2,8 @@
 import { store, newProject, defaultGrade } from './store.js';
 import { engine } from './engine.js';
 import { $, $$, el, toast, timecode, modal, isTyping, promptText, mediaUrl } from './util.js';
-import { initPool, renderPool, importFiles, checkMissing, renderMeta } from './media.js';
-import { initTimeline, render as renderTimeline, setZoom, zoomFit } from './timeline.js';
+import { initPool, renderPool, importFiles, checkMissing, renderMeta, generateEditProxies } from './media.js';
+import { initTimeline, render as renderTimeline, setZoom, zoomFit, makeCompound } from './timeline.js';
 import { initInspector } from './inspector.js';
 import { initColor, renderColor } from './color.js';
 import { initMixer } from './mixer.js';
@@ -17,6 +17,16 @@ import { initFusion } from './fusion.js';
 import { subtitleMenu, addSubtitleAtPlayhead, importSubs, exportSubs } from './subtitles.js';
 import { openCourse, closeCourse, courseOpen } from './course.js';
 import { initEasy } from './easy.js';
+import { switchAngle, isMulticam, drawGridLabels } from './multicam.js';
+
+function updateMulticamButton() {
+  const b = $('#btnMulticam');
+  const on = isMulticam();
+  b.style.display = on ? '' : 'none';
+  if (!on) engine.multicamView = false;
+  b.classList.toggle('active', !!engine.multicamView);
+  engine.needsRender = true;
+}
 import { currentUser, avatarEl, showProfilePicker, onUserChange, setUser } from './users.js';
 
 function renderUserChip() {
@@ -60,7 +70,8 @@ function layoutViewer() {
   stage.style.width = Math.round(w) + 'px';
   stage.style.height = Math.round(h) + 'px';
   const dpr = devicePixelRatio || 1;
-  const pw = Math.min(s.width, Math.round(w * dpr)), ph = Math.round(pw * (s.height / s.width));
+  const q = store.ui.previewScale || 1;
+  const pw = Math.max(64, Math.round(Math.min(s.width, Math.round(w * dpr)) * q)), ph = Math.round(pw * (s.height / s.width));
   engine.setPreviewSize(pw, ph);
   guides.width = Math.round(w * dpr); guides.height = Math.round(h * dpr);
   drawGuides();
@@ -86,7 +97,7 @@ function drawGuides() {
 
 // ---------- on-viewer transform box (move / scale / rotate the selected clip) ----------
 function transformTarget() {
-  const c = store.primaryClip(['video', 'image', 'title', 'solid']);
+  const c = store.primaryClip(['video', 'image', 'title', 'solid', 'compound']);
   if (!c || store.ui.page === 'deliver' || store.ui.page === 'media') return null;
   const t = store.ui.playhead;
   if (t < c.start || t >= c.start + c.duration) return null;
@@ -109,6 +120,7 @@ function clipBox(c) {
 
 function drawOverlay() {
   drawGuides();
+  if (engine.multicamView && isMulticam()) { drawGridLabels(guides.getContext('2d'), guides.width, guides.height); return; }
   const sel = store.primaryClip(['video']);
   if (sel && sel.trackData && store.ui.page !== 'deliver') drawTrack(guides.getContext('2d'), guides.width / store.project.settings.width, sel);
   const c = transformTarget();
@@ -488,7 +500,10 @@ function setTool(t) {
   store.ui.tool = t;
   $('#toolSelect').classList.toggle('active', t === 'select');
   $('#toolBlade').classList.toggle('active', t === 'blade');
+  $('#toolTrim').classList.toggle('active', t === 'trim');
   document.body.classList.toggle('tool-blade', t === 'blade');
+  document.body.classList.toggle('tool-trim', t === 'trim');
+  if (t === 'trim') toast('Trim tool: edge between clips = roll · middle = slip · name bar = slide');
 }
 
 function onKey(e) {
@@ -503,6 +518,11 @@ function onKey(e) {
   if (e.shiftKey && !ctrl && /^Digit[1-6]$/.test(e.code)) {
     setPage(['media', 'edit', 'fusion', 'color', 'audio', 'deliver'][+e.code.slice(5) - 1]);
     e.preventDefault();
+    return;
+  }
+  // multicam: 1-4 cuts to that angle at the playhead (works while playing)
+  if (!ctrl && !e.shiftKey && !e.altKey && /^[1-9]$/.test(k) && isMulticam()) {
+    if (switchAngle(+k - 1, store.ui.playhead)) { renderTimeline(); toast(`Cam ${k}`, 600); }
     return;
   }
   if (ctrl) {
@@ -529,6 +549,8 @@ function onKey(e) {
     case 'Escape': store.ui.selection.clear(); store.emit('selection'); renderTimeline(); break;
     case 'm': case 'M': run('marker'); break;
     case 'T': if (e.shiftKey) run('addSubtitle'); break;
+    case 't': if (!document.body.classList.contains('easy')) setTool('trim'); break;
+    case 'c': case 'C': if (e.altKey) { e.preventDefault(); makeCompound(); } break;
     case 'n': case 'N': toggleSnap(); break;
     case 'd': case 'D': if (store.ui.selection.size) { store.selectedClips().forEach((c) => (c.enabled = c.enabled === false)); store.commit('enable'); engine.needsRender = true; } break;
     case 'i': case 'I': store.project.inPoint = store.ui.playhead; store.commit('in'); break;
@@ -599,6 +621,9 @@ function boot() {
   window.__nitviPage = () => store.ui.page;
   window.__openCourse = (id) => openCourse(id, { setPage });
   initEasy({ setPage });
+  $('#btnMulticam').addEventListener('click', () => { engine.multicamView = !engine.multicamView; updateMulticamButton(); });
+  store.on('change', updateMulticamButton);
+  store.on('multicam', updateMulticamButton);
   bind('#btnCourse', () => openCourse(null, { setPage }));
   bind('#btnHome', goHome);
   bind('#btnGuide', () => openGuide());
@@ -622,8 +647,28 @@ function boot() {
   bind('#btnLoop', (e) => { store.ui.loop = !store.ui.loop; e.currentTarget.classList.toggle('active', store.ui.loop); });
   bind('#btnSafe', (e) => { showGuides = !showGuides; e.currentTarget.classList.toggle('active', showGuides); drawGuides(); });
   $('#viewerZoom').addEventListener('change', layoutViewer);
+  // playback quality + proxy mode (remembered on this computer)
+  try { store.ui.previewScale = +localStorage.getItem('nitvi-preview-q') || 1; store.ui.proxyMode = localStorage.getItem('nitvi-proxy') === '1'; } catch (e) {}
+  $('#previewQuality').value = String(store.ui.previewScale);
+  $('#previewQuality').addEventListener('change', (e) => {
+    store.ui.previewScale = +e.target.value;
+    try { localStorage.setItem('nitvi-preview-q', e.target.value); } catch (er) {}
+    layoutViewer();
+  });
+  const proxyBtn = $('#btnProxy');
+  proxyBtn.classList.toggle('active', !!store.ui.proxyMode);
+  proxyBtn.addEventListener('click', () => {
+    store.ui.proxyMode = !store.ui.proxyMode;
+    proxyBtn.classList.toggle('active', store.ui.proxyMode);
+    try { localStorage.setItem('nitvi-proxy', store.ui.proxyMode ? '1' : '0'); } catch (er) {}
+    engine.needsRender = true;
+    if (store.ui.proxyMode) { toast('Proxy mode on: making small copies of large videos in the background'); generateEditProxies(); }
+    else toast('Proxy mode off: playing original files');
+  });
+  store.on('media', () => { if (store.ui.proxyMode) setTimeout(generateEditProxies, 500); });
   bind('#toolSelect', () => setTool('select'));
   bind('#toolBlade', () => setTool('blade'));
+  bind('#toolTrim', () => setTool('trim'));
   bind('#btnSplit', () => run('split'));
   bind('#btnDelete', () => { store.deleteClips(store.ui.selection); store.commit('delete'); });
   bind('#btnRipple', () => run('rippleDelete'));

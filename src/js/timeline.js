@@ -1,10 +1,11 @@
-﻿// Multi-track timeline UI: clips, trimming, moving, blade, snapping, markers, drag & drop.
+// Multi-track timeline UI: clips, trimming, moving, blade, snapping, markers, drag & drop.
 import { store, ANIMATABLE } from './store.js';
 import { engine } from './engine.js';
 import { $, el, clamp, contextMenu, toast, timecode, promptText } from './util.js';
 import { importFiles } from './media.js';
 import { ICON } from './icons.js';
 import { addEffect, VIDEO_FX } from './fx.js';
+import { multicamDialog } from './multicam.js';
 
 const TRACK_H = 58;
 const RULER_H = 28;
@@ -111,6 +112,62 @@ export function render() {
   }
   drawRuler();
   updatePlayhead();
+  renderSwitcher();
+}
+
+export async function makeCompound() {
+  if (!store.ui.selection.size) { toast('Select the clips to nest first'); return; }
+  const n = await promptText('Compound clip name', `Compound ${store.timelineList().filter((t) => t.compound).length + 1}`);
+  if (!n) return;
+  const comp = store.createCompound(store.ui.selection, n);
+  if (comp) { store.commit('create compound'); engine.needsRender = true; store.emit('selection'); toast(`"${n}" created. Double-click it to open and edit inside.`); }
+}
+
+// ---------- timeline switcher ----------
+function renderSwitcher() {
+  const sel = $('#tlSwitch');
+  if (!sel) return;
+  const list = store.timelineList();
+  sel.innerHTML = '';
+  for (const t of list) sel.appendChild(el('option', { value: t.id }, (t.compound ? '⧉ ' : '▤ ') + t.name));
+  sel.value = list[0].id;
+}
+
+export function openTimeline(id) {
+  engine.pause();
+  store.switchTimeline(id);
+  engine.needsRender = true;
+  store.commit('switch timeline');
+  store.emit('selection');
+  zoomFit();
+}
+
+async function timelineMenu(x, y) {
+  const a = store.activeTimeline();
+  contextMenu(x, y, [
+    { label: 'Create multicam from camera angles…', action: () => multicamDialog() },
+    '-',
+    { label: 'New timeline', action: async () => {
+      const n = await promptText('New timeline name', `Timeline ${store.timelineList().filter((t) => !t.compound).length + 1}`);
+      if (n) { engine.pause(); store.newTimeline(n); store.commit('new timeline'); engine.needsRender = true; store.emit('selection'); }
+    } },
+    { label: 'Duplicate this timeline', action: async () => {
+      const n = await promptText('Name for the copy', a.name + ' copy');
+      if (n) { engine.pause(); store.duplicateTimeline(n); store.commit('duplicate timeline'); engine.needsRender = true; }
+    } },
+    { label: 'Rename this timeline', action: async () => {
+      const n = await promptText('Timeline name', a.name);
+      if (n) { a.name = n; store.commit('rename timeline'); }
+    } },
+    '-',
+    { label: 'Delete this timeline', action: async () => {
+      if (!(await window.nitvi.confirm(`Delete "${a.name}"?`, 'Its clips are removed. Media files are not affected. You can undo with Ctrl+Z.'))) return;
+      const r = store.deleteTimeline(a.id);
+      if (r === 'in-use') toast('This timeline is used as a compound clip. Decompose or delete that clip first.');
+      else if (r === 'last') toast('A project needs at least one timeline');
+      else { store.commit('delete timeline'); engine.needsRender = true; }
+    } }
+  ]);
 }
 
 function trackHeader(t, sepVA) {
@@ -154,7 +211,7 @@ function clipEl(c) {
     style: { left: c.start * pps + 'px', width: w + 'px' }
   });
   const sp = c.props.speed || 1;
-  const label = (c.linkId ? '\u{1F517} ' : '') + (c.kind === 'title' ? 'T  ' + (c.title.text.split('\n')[0] || 'Title') : c.name) + (sp !== 1 ? `  (${Math.round(sp * 100)}%)` : '');
+  const label = (c.linkId ? '\u{1F517} ' : '') + (c.kind === 'title' ? 'T  ' + (c.title.text.split('\n')[0] || 'Title') : c.kind === 'compound' ? '⧉ ' + c.name : c.name) + (sp !== 1 ? `  (${Math.round(sp * 100)}%)` : '');
   e.appendChild(el('div', { class: 'cname' }, label));
   if ((c.kind === 'video' || c.kind === 'image') && media && (media._sprite || media._thumb)) {
     const strip = el('div', { class: 'filmstrip' });
@@ -311,6 +368,11 @@ function onTracksMouseDown(e) {
     store.commit('blade');
     return;
   }
+  if (clipNode && store.ui.tool === 'trim') {
+    const c = store.clip(clipNode.dataset.clip);
+    if (!c || store.trackLocked(c.trackId)) return;
+    if (startTrimTool(c, clipNode, e)) return;
+  }
   if (clipNode) {
     const c = store.clip(clipNode.dataset.clip);
     if (!c) return;
@@ -340,8 +402,104 @@ function onTracksMouseDown(e) {
   render();
 }
 
+// ---------- Trim tool: roll / slip / slide / ripple ----------
+const EPS = 0.002;
+const neighbor = (c, side) => store.clipsOn(c.trackId).find((k) => k !== c && (side === 'left'
+  ? Math.abs(k.start + k.duration - c.start) < EPS : Math.abs(k.start - (c.start + c.duration)) < EPS));
+const snap = (c) => ({ id: c.id, start: c.start, in: c.in, duration: c.duration });
+const hasSource = (c) => c.kind === 'video' || c.kind === 'audio';
+
+function startTrimTool(c, node, e) {
+  const r = node.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  const edge = x < 8 ? 'l' : x > r.width - 8 ? 'r' : null;
+  const group = e.altKey ? [c] : store.linked(c);
+  store.ui.selection = new Set(group.map((k) => k.id));
+  let mode, pairs = [];
+  if (edge) {
+    // roll if the edge touches a neighbor, otherwise ripple-trim that edge
+    for (const g of group) {
+      const left = edge === 'l' ? neighbor(g, 'left') : g, right = edge === 'l' ? g : neighbor(g, 'right');
+      if (left && right && left !== right) pairs.push({ a: snap(left), b: snap(right) });
+    }
+    if (pairs.length) mode = 'roll';
+    else {
+      // ripple trim using the normal trim with ripple forced on
+      const was = store.ui.ripple; store.ui.ripple = true;
+      const tracks = new Set(group.map((g) => g.trackId));
+      const edgeT = edge === 'r' ? c.start + c.duration : c.start;
+      drag = { mode: 'trim-' + edge, x0: e.clientX, y0: e.clientY, anchor: c, moved: false, restoreRipple: was,
+        orig: group.map((k) => ({ id: k.id, start: k.start, in: k.in, duration: k.duration, trackId: k.trackId, kfs: JSON.stringify(k.keyframes || {}) })),
+        later: store.project.clips.filter((k) => tracks.has(k.trackId) && !group.includes(k) && k.start >= edgeT - 1e-6).map((k) => ({ id: k.id, start: k.start })) };
+      render();
+      return true;
+    }
+  } else if (y < 15) {
+    mode = 'slide';
+    pairs = group.map((g) => ({ c: snap(g), left: neighbor(g, 'left') && snap(neighbor(g, 'left')), right: neighbor(g, 'right') && snap(neighbor(g, 'right')) }));
+  } else {
+    if (!hasSource(c)) return false; // titles/solids have nothing to slip
+    mode = 'slip';
+    pairs = group.filter(hasSource).map((g) => ({ c: snap(g) }));
+  }
+  drag = { mode: 'tt-' + mode, x0: e.clientX, y0: e.clientY, anchor: c, moved: false, pairs };
+  render();
+  return true;
+}
+
+function moveTrimTool(e) {
+  const fps = store.fps;
+  let dt = Math.round(((e.clientX - drag.x0) / store.ui.pps) * fps) / fps;
+  const C = (s) => store.clip(s.id);
+  const sp = (k) => k.props.speed || 1;
+  if (drag.mode === 'tt-roll') {
+    for (const { a, b } of drag.pairs) {
+      const A = C(a), B = C(b);
+      dt = Math.min(dt, store.maxDuration(A, a.in) - a.duration, b.duration - 1 / fps);
+      dt = Math.max(dt, 1 / fps - a.duration, hasSource(B) ? -b.in / sp(B) : -Infinity);
+    }
+    for (const { a, b } of drag.pairs) {
+      const A = C(a), B = C(b);
+      A.duration = a.duration + dt;
+      B.start = b.start + dt; B.duration = b.duration - dt;
+      if (hasSource(B)) B.in = b.in + dt * sp(B);
+    }
+    showDragTip(e, `Roll ${dt >= 0 ? '+' : '-'}${timecode(Math.abs(dt), fps)}`);
+  } else if (drag.mode === 'tt-slip') {
+    // dragging right reveals earlier source frames (content moves right with the mouse)
+    let d = -dt;
+    for (const { c } of drag.pairs) {
+      const K = C(c), m = store.media(K.mediaId);
+      const maxIn = m ? m.duration - c.duration * sp(K) : c.in;
+      d = Math.max(-c.in / sp(K), Math.min(d, (maxIn - c.in) / sp(K)));
+    }
+    for (const { c } of drag.pairs) { const K = C(c); K.in = c.in + d * sp(K); }
+    const K0 = C(drag.pairs[0].c);
+    showDragTip(e, `Slip · source ${timecode(K0.in, fps)} → ${timecode(K0.in + K0.duration * sp(K0), fps)}`);
+    engine.seek(Math.max(store.ui.playhead, 0));
+  } else if (drag.mode === 'tt-slide') {
+    for (const { c, left, right } of drag.pairs) {
+      dt = Math.max(dt, -c.start);
+      if (left) dt = Math.max(dt, 1 / fps - left.duration);
+      if (left) dt = Math.min(dt, store.maxDuration(C(left), left.in) - left.duration);
+      if (right) dt = Math.min(dt, right.duration - 1 / fps);
+      if (right && hasSource(C(right))) dt = Math.max(dt, -right.in / sp(C(right)));
+    }
+    for (const { c, left, right } of drag.pairs) {
+      C(c).start = c.start + dt;
+      if (left) C(left).duration = left.duration + dt;
+      if (right) { const R = C(right); R.start = right.start + dt; R.duration = right.duration - dt; if (hasSource(R)) R.in = right.in + dt * sp(R); }
+    }
+    showDragTip(e, `Slide ${dt >= 0 ? '+' : '-'}${timecode(Math.abs(dt), fps)}`);
+  }
+  drag.moved = true;
+  engine.needsRender = true;
+  render();
+}
+
 function onMouseMove(e) {
   if (!drag) return;
+  if (drag.mode && drag.mode.startsWith('tt-')) { if (drag.moved || Math.abs(e.clientX - drag.x0) > 2) moveTrimTool(e); return; }
   if (drag.mode === 'scrub') {
     let t = xToTime(e.clientX);
     if (e.shiftKey) t = snapTime(t, null).t;
@@ -475,6 +633,8 @@ function onMouseUp() {
   marquee.style.display = 'none';
   if (tip) tip.style.display = 'none';
   if (d.mode === 'scrub') return;
+  if (d.restoreRipple !== undefined) store.ui.ripple = d.restoreRipple;
+  if (d.mode.startsWith('tt-')) { if (d.moved) store.commit('trim ' + d.mode.slice(3)); else render(); store.emit('selection'); return; }
   if (d.mode === 'marquee') { store.emit('selection'); render(); return; }
   if (!d.moved) { render(); return; }
   // overwrite whatever is underneath moved / trimmed clips
@@ -528,6 +688,9 @@ function onContextMenu(e) {
     { label: 'Speed 200%', action: speed(2) },
     { label: 'Speed 400%', action: speed(4) },
     '-',
+    { label: 'Create compound clip (nest)', key: 'Alt+C', action: () => makeCompound() },
+    c.kind === 'compound' ? { label: 'Open compound clip', action: () => openTimeline(c.ref) } : null,
+    c.kind === 'compound' ? { label: 'Decompose (break apart)', action: () => { const n = store.decompose(c); store.commit('decompose'); engine.needsRender = true; toast(`Put ${n} clips back on the timeline`); } } : null,
     { label: 'Open in Color page', disabled: c.kind === 'audio', action: () => window.__setPage('color') },
     { label: 'Delete', key: 'Del', action: () => { store.deleteClips(store.ui.selection); store.commit('delete'); } },
     { label: 'Ripple delete', key: 'Shift+Del', action: () => { store.deleteClips(store.ui.selection, true); store.commit('ripple delete'); } }
@@ -605,6 +768,8 @@ export function initTimeline() {
   marquee = $('#marquee');
   headersInner = $('#trackHeadersInner');
 
+  $('#tlSwitch').addEventListener('change', (e) => openTimeline(e.target.value));
+  $('#tlMenu').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); timelineMenu(r.left, r.bottom + 4); });
   const zs = $('#zoomSlider');
   zs.min = 0; zs.max = 100; zs.step = 0.5;
   zs.value = ppsToSlider(store.ui.pps);
@@ -615,7 +780,7 @@ export function initTimeline() {
   tracksEl.addEventListener('contextmenu', onContextMenu);
   tracksEl.addEventListener('dblclick', (e) => {
     const n = e.target.closest('.clip');
-    if (n) { const c = store.clip(n.dataset.clip); if (c && c.kind !== 'audio') engine.seek(Math.max(store.ui.playhead, c.start)); }
+    if (n) { const c = store.clip(n.dataset.clip); if (c && c.kind === 'compound') { openTimeline(c.ref); return; } if (c && c.kind !== 'audio') engine.seek(Math.max(store.ui.playhead, c.start)); }
   });
   tracksEl.addEventListener('dragover', onDragOver);
   tracksEl.addEventListener('dragleave', () => { snapLine.style.display = 'none'; });

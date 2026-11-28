@@ -68,6 +68,11 @@
       <div class="panel-head">
         <span id="viewerTitle">Timeline Viewer</span>
         <div class="panel-tools">
+          <button id="btnMulticam" class="toggle" style="display:none" title="Multicam grid: see all angles; press 1-4 to cut to an angle" data-icon="multicam" data-label="Multicam"></button>
+          <button id="btnProxy" class="toggle" title="Proxy mode: plays small copies of your videos for smooth editing. Exports always use the originals." data-icon="proxy" data-label="Proxy"></button>
+          <select id="previewQuality" title="Playback quality: lower is smoother with heavy effects or 4K/8K">
+            <option value="1">Full quality</option><option value="0.5">Half</option><option value="0.25">Quarter</option>
+          </select>
           <select id="viewerZoom" title="Viewer zoom">
             <option value="fit">Fit</option><option value="0.5">50%</option><option value="1">100%</option>
           </select>
@@ -157,8 +162,13 @@
     <!-- ===== TIMELINE ===== -->
     <section id="timelinePanel" class="panel">
       <div class="timeline-toolbar">
+        <div class="tool-group tl-switch" data-adv="1">
+          <select id="tlSwitch" title="Timelines in this project (compound clips are marked ⧉)"></select>
+          <button id="tlMenu" title="New, duplicate, rename or delete timelines">⋯</button>
+        </div>
         <div class="tool-group">
           <button id="toolSelect" class="tool active" title="Selection tool (A)" data-icon="select" data-label="Select"></button>
+          <button id="toolTrim" class="tool" data-adv="1" title="Trim tool (T): drag a cut to roll it, a clip's middle to slip, its name bar to slide" data-icon="trim" data-label="Trim"></button>
           <button id="toolBlade" class="tool" title="Blade tool (B)" data-icon="blade" data-label="Blade"></button>
         </div>
         <div class="tool-group">

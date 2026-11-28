@@ -111,11 +111,15 @@ class Store extends Emitter {
 
   load(project, filePath) {
     this.project = Object.assign(newProject(), project);
-    this.project.clips.forEach((c) => {
+    const fix = (c) => {
       c.props = Object.assign(defaultProps(), c.props);
       if (c.grade) c.grade = Object.assign(defaultGrade(), c.grade);
       c.keyframes = c.keyframes || {};
-    });
+    };
+    this.project.clips.forEach(fix);
+    this.project.timelines = this.project.timelines || [];
+    this.project.timelines.forEach((tl) => tl.clips.forEach(fix));
+    this.activeTimeline();
     this.ui.selection.clear();
     this.ui.playhead = 0;
     this.ui.filePath = filePath || null;
@@ -456,6 +460,7 @@ class Store extends Emitter {
 
   // max allowed duration for a clip given its media and in point
   maxDuration(c, inPoint = c.in) {
+    if (c.kind === 'compound') return Math.max(1 / this.fps, this.timelineDuration(this.timelineById(c.ref)) - inPoint);
     const m = this.media(c.mediaId);
     if (!m || m.type === 'image') return Infinity;
     return (m.duration - inPoint) / (c.props.speed || 1);
@@ -463,6 +468,135 @@ class Store extends Emitter {
 
   addMarker(t, color = '#4fc3f7', name = '') {
     this.project.markers.push({ id: uid('mrk'), t, color, name });
+  }
+
+  // ---------- multiple timelines & compound clips ----------
+  // The active timeline lives in project.tracks/clips/markers; others are stored in project.timelines.
+  activeTimeline() {
+    const p = this.project;
+    if (!p.activeTimeline) p.activeTimeline = { id: uid('tl'), name: 'Timeline 1' };
+    if (!p.timelines) p.timelines = [];
+    return p.activeTimeline;
+  }
+  timelineList() {
+    const a = this.activeTimeline();
+    return [{ id: a.id, name: a.name, compound: !!a.compound, active: true }, ...this.project.timelines.map((t) => ({ id: t.id, name: t.name, compound: !!t.compound, active: false }))];
+  }
+  // {tracks, clips} view of any timeline (the active one or a stored one)
+  timelineById(id) {
+    const a = this.activeTimeline();
+    if (id === a.id) return { id: a.id, name: a.name, tracks: this.project.tracks, clips: this.project.clips, markers: this.project.markers };
+    return this.project.timelines.find((t) => t.id === id) || null;
+  }
+  timelineDuration(tl) { return tl ? tl.clips.reduce((m, c) => Math.max(m, c.start + c.duration), 0) : 0; }
+  trackAnywhere(id) {
+    return this.project.tracks.find((t) => t.id === id) || (this.project.timelines || []).reduce((f, tl) => f || tl.tracks.find((t) => t.id === id), null);
+  }
+  _stashActive() {
+    const p = this.project, a = this.activeTimeline();
+    return { ...a, tracks: p.tracks, clips: p.clips, markers: p.markers, inPoint: p.inPoint, outPoint: p.outPoint };
+  }
+  _loadTimeline(tl) {
+    const p = this.project;
+    p.activeTimeline = { id: tl.id, name: tl.name, compound: !!tl.compound, multicam: !!tl.multicam };
+    p.tracks = tl.tracks; p.clips = tl.clips; p.markers = tl.markers || []; p.inPoint = tl.inPoint ?? null; p.outPoint = tl.outPoint ?? null;
+    this.ui.selection.clear();
+  }
+  switchTimeline(id) {
+    const a = this.activeTimeline();
+    if (id === a.id) return;
+    const target = this.project.timelines.find((t) => t.id === id);
+    if (!target) return;
+    this.project.timelines = this.project.timelines.filter((t) => t !== target);
+    this.project.timelines.unshift(this._stashActive());
+    this._loadTimeline(target);
+  }
+  newTimeline(name, from = null) {
+    const fresh = from ? deepClone(from) : { tracks: newProject().tracks, clips: [], markers: [] };
+    fresh.id = uid('tl');
+    fresh.name = name;
+    fresh.compound = false;
+    this.project.timelines.unshift(this._stashActive());
+    this._loadTimeline(fresh);
+  }
+  duplicateTimeline(name) {
+    const copy = deepClone(this._stashActive());
+    // new ids so the copy is independent
+    const map = new Map();
+    copy.tracks.forEach((t) => { const n = uid('trk'); map.set(t.id, n); t.id = n; });
+    copy.clips.forEach((c) => { c.id = uid('clp'); c.trackId = map.get(c.trackId); });
+    this.newTimeline(name, copy);
+  }
+  deleteTimeline(id) {
+    const a = this.activeTimeline();
+    const used = (tid) => [this.project.clips, ...this.project.timelines.map((t) => t.clips)].some((cl) => cl.some((c) => c.kind === 'compound' && c.ref === tid));
+    if (used(id)) return 'in-use';
+    if (id === a.id) {
+      const next = this.project.timelines.find((t) => !t.compound) || this.project.timelines[0];
+      if (!next) return 'last';
+      this.project.timelines = this.project.timelines.filter((t) => t !== next);
+      this._loadTimeline(next);
+    } else this.project.timelines = this.project.timelines.filter((t) => t.id !== id);
+    return 'ok';
+  }
+
+  // Move the selected clips into a new nested timeline and put one compound clip in their place.
+  createCompound(ids, name) {
+    const clips = [...this.withLinked(ids)].map((id) => this.clip(id)).filter(Boolean);
+    if (!clips.length) return null;
+    const start = Math.min(...clips.map((c) => c.start));
+    const end = Math.max(...clips.map((c) => c.start + c.duration));
+    const usedTracks = this.project.tracks.filter((t) => clips.some((c) => c.trackId === t.id));
+    const map = new Map();
+    const tracks = usedTracks.map((t) => { const n = { ...deepClone(t), id: uid('trk') }; map.set(t.id, n.id); return n; });
+    if (!tracks.some((t) => t.kind === 'video')) tracks.unshift({ id: uid('trk'), kind: 'video', name: 'V1', hidden: false, locked: false });
+    if (!tracks.some((t) => t.kind === 'audio')) tracks.push({ id: uid('trk'), kind: 'audio', name: 'A1', mute: false, solo: false, locked: false, volume: 0, pan: 0 });
+    const nestedClips = clips.map((c) => ({ ...deepClone(c), start: c.start - start, trackId: map.get(c.trackId) }));
+    const tl = { id: uid('tl'), name, compound: true, tracks, clips: nestedClips, markers: [] };
+    this.project.timelines.push(tl);
+    const rm = new Set(clips.map((c) => c.id));
+    this.project.clips = this.project.clips.filter((c) => !rm.has(c.id));
+    const host = usedTracks.find((t) => t.kind === 'video') || this.videoTracks()[0];
+    const comp = this.makeClip('compound', host.id, start, end - start, { name });
+    comp.ref = tl.id;
+    this.clearRange(host.id, start, end);
+    this.project.clips.push(comp);
+    this.ui.selection = new Set([comp.id]);
+    return comp;
+  }
+
+  // Put a compound clip's contents back onto the current timeline.
+  decompose(comp) {
+    const tl = this.timelineById(comp.ref);
+    if (!tl || comp.kind !== 'compound') return 0;
+    const offset = comp.start - comp.in;
+    const vids = this.videoTracks(), auds = this.audioTracks();
+    const nv = tl.tracks.filter((t) => t.kind === 'video'), na = tl.tracks.filter((t) => t.kind === 'audio');
+    const hostIdx = Math.max(0, vids.findIndex((t) => t.id === comp.trackId));
+    const target = (t) => {
+      if (t.kind === 'video') { const i = hostIdx + nv.indexOf(t); while (this.videoTracks().length <= i) this.addTrack('video'); return this.videoTracks()[i].id; }
+      const i = na.indexOf(t); while (this.audioTracks().length <= i) this.addTrack('audio'); return this.audioTracks()[i].id;
+    };
+    this.project.clips = this.project.clips.filter((c) => c !== comp);
+    let n = 0;
+    const linkMap = new Map();
+    for (const c of tl.clips) {
+      const s = c.start + offset, e = s + c.duration;
+      const a = Math.max(s, comp.start), b = Math.min(e, comp.start + comp.duration);
+      if (b - a < 1e-3) continue;
+      const k = deepClone(c);
+      k.id = uid('clp');
+      if (k.linkId) { if (!linkMap.has(k.linkId)) linkMap.set(k.linkId, uid('lnk')); k.linkId = linkMap.get(k.linkId); }
+      k.trackId = target(tl.tracks.find((t) => t.id === c.trackId));
+      k.in = c.in + (a - s) * (c.props.speed || 1);
+      k.start = a; k.duration = b - a;
+      this.clearRange(k.trackId, k.start, k.start + k.duration);
+      this.project.clips.push(k);
+      n++;
+    }
+    const stillUsed = [this.project.clips, ...this.project.timelines.map((t) => t.clips)].some((cl) => cl.some((c) => c.kind === 'compound' && c.ref === tl.id));
+    if (!stillUsed) this.project.timelines = this.project.timelines.filter((t) => t.id !== tl.id);
+    return n;
   }
 }
 

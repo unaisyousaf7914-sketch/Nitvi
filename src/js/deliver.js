@@ -62,35 +62,48 @@ function volumeExpr(c, cs, ce, trackDb) {
   return expr;
 }
 
+// Collect every audible clip in [rs, re), walking into compound clips (nested timelines).
 function audioList(rs, re) {
-  const p = store.project;
-  const soloAny = p.tracks.some((t) => t.kind === 'audio' && t.solo);
   const out = [];
-  for (const c of p.clips) {
-    if (c.kind !== 'audio' || c.enabled === false) continue;
-    const tr = store.track(c.trackId);
+  gatherAudio({ tracks: store.project.tracks, clips: store.project.clips }, 0, rs, re, rs, out, 0);
+  return out;
+}
+
+// offset: absolute time = local time + offset. [ws, we): absolute window this timeline may sound in.
+function gatherAudio(tl, offset, ws, we, rs, out, depth) {
+  const soloAny = tl.tracks.some((t) => t.kind === 'audio' && t.solo);
+  for (const c of tl.clips) {
+    if (c.enabled === false) continue;
+    const tr = tl.tracks.find((t) => t.id === c.trackId);
+    if (c.kind === 'compound') {
+      const nested = store.timelineById(c.ref);
+      if (!nested || depth > 3 || (tr && tr.hidden)) continue;
+      const a = Math.max(ws, c.start + offset), b = Math.min(we, c.start + c.duration + offset);
+      if (b - a > 0.001) gatherAudio(nested, c.start + offset - c.in, a, b, rs, out, depth + 1);
+      continue;
+    }
+    if (c.kind !== 'audio') continue;
     if (!tr || tr.mute || (soloAny && !tr.solo)) continue;
     const m = store.media(c.mediaId);
     if (!m || m._missing) continue;
-    const end = c.start + c.duration;
-    const cs = Math.max(c.start, rs), ce = Math.min(end, re);
+    const s = c.start + offset, end = s + c.duration;
+    const cs = Math.max(s, ws), ce = Math.min(end, we);
     if (ce - cs < 0.001) continue;
     const sp = c.props.speed || 1;
     out.push({
       path: m.path,
-      in: c.in + (cs - c.start) * sp,
+      in: c.in + (cs - s) * sp,
       duration: ce - cs,
       speed: sp,
       start: cs - rs,
       volume: dbToGain((c.props.volume || 0) + (tr.volume || 0)),
-      volExpr: volumeExpr(c, cs, ce, tr.volume || 0),
+      volExpr: volumeExpr(c, cs - offset, ce - offset, tr.volume || 0),
       pan: clamp((c.props.pan || 0) + (tr.pan || 0), -1, 1),
       afx: c.afx || null,
-      fadeIn: cs === c.start ? c.props.fadeIn : 0,
-      fadeOut: ce === end ? c.props.fadeOut : 0
+      fadeIn: Math.abs(cs - s) < 1e-6 ? c.props.fadeIn : 0,
+      fadeOut: Math.abs(ce - end) < 1e-6 ? c.props.fadeOut : 0
     });
   }
-  return out;
 }
 
 export async function startRender(outputOverride, cfgOverride) {

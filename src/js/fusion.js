@@ -15,7 +15,7 @@ let selected = 'in';
 let clipId = null;
 
 function target() {
-  const sel = store.primaryClip(['video', 'image', 'title', 'solid', 'adjustment']);
+  const sel = store.primaryClip(['video', 'image', 'title', 'solid', 'adjustment', 'compound']);
   if (sel) return sel;
   return store.topVideoClipAt(store.ui.playhead);
 }

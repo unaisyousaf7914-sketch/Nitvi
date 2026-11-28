@@ -102,7 +102,7 @@ export function promptText(title, value = '') {
 export function contextMenu(x, y, items) {
   const m = document.getElementById('ctxMenu');
   m.innerHTML = '';
-  for (const it of items) {
+  for (const it of items.filter(Boolean)) {
     if (it === '-') { m.appendChild(el('hr')); continue; }
     m.appendChild(el('div', { class: it.disabled ? 'disabled' : '', onclick: () => { hide(); it.action(); } },
       el('span', {}, it.label), it.key ? el('span', { class: 'k' }, it.key) : null));

@@ -103,6 +103,31 @@ const SECTIONS = [
 </ul>`
   },
   {
+    id: 'pro-edit', title: 'Pro editing tools', icon: 'trim', html: `
+<h3>Trim tool (${k('T')})</h3>
+<ul>
+  <li><b>Roll</b>: drag the line between two clips to move the cut point. The total length stays the same.</li>
+  <li><b>Slip</b>: drag the middle of a clip to show a different part of its source without moving it.</li>
+  <li><b>Slide</b>: drag a clip's name bar to move it between its neighbors, which adjust to fit.</li>
+  <li><b>Ripple</b>: drag an outer edge to trim it; everything after it moves along.</li>
+</ul>
+<h3>Timelines and compound clips</h3>
+<ul>
+  <li>The drop-down at the left of the timeline toolbar switches timelines. Its <b>⋯</b> menu creates, duplicates, renames and deletes them.</li>
+  <li>Select clips and press ${k('Alt+C')} to make a <b>compound clip</b>. Double-click it to edit inside; right-click → <i>Decompose</i> to break it apart.</li>
+</ul>
+<h3>Multicam</h3>
+<ul>
+  <li>Use ⋯ → <i>Create multicam from camera angles</i>. Nitvi syncs 2–4 cameras by their sound.</li>
+  <li>With the <b>Multicam</b> grid on, press Play and then ${k('1')}–${k('4')} to cut between angles live.</li>
+</ul>
+<h3>Smooth playback</h3>
+<ul>
+  <li><b>Proxy</b> (top of the viewer) plays small copies of large videos. Exports always use the originals.</li>
+  <li><b>Playback quality</b> Half or Quarter speeds up heavy effects while editing.</li>
+</ul>`
+  },
+  {
     id: 'fusion', title: 'Fusion (node compositing)', icon: 'nodes', html: `
 <p>The <b>Fusion</b> page (${k('Shift+3')}) shows the selected clip as a <b>node tree</b>: <i>MediaIn → Transform → effects → ColorCorrector → MediaOut</i>. The viewer shows the result.</p>
 <ul>
@@ -195,7 +220,7 @@ const SECTIONS = [
 ${[
     ['Space', 'Play / pause'], ['J / K / L', 'Shuttle reverse / stop / forward'], ['← / →', 'Previous / next frame'], ['Shift + ← / →', 'Back / forward one second'],
     ['↑ / ↓', 'Previous / next edit point'], ['Home / End', 'Start / end of timeline'], ['I / O', 'Mark in / out'], ['Alt+X', 'Clear in / out'],
-    ['A / B', 'Select tool / Blade tool'], ['Ctrl+B', 'Split at playhead'], ['Delete', 'Delete selected'], ['Shift+Delete', 'Ripple delete'],
+    ['A / T / B', 'Select / Trim / Blade tool'], ['Alt+C', 'Create compound clip'], ['1 - 4', 'Cut to camera angle (multicam)'], ['Ctrl+B', 'Split at playhead'], ['Delete', 'Delete selected'], ['Shift+Delete', 'Ripple delete'],
     ['Ctrl+C / X / V', 'Copy / cut / paste clips'], ['Ctrl+A', 'Select all clips'], ['Ctrl+L', 'Link / unlink'], ['D', 'Enable / disable clip'],
     ['M', 'Add marker'], ['N', 'Snapping on/off'], ['+ / -', 'Zoom timeline'], ['Shift+Z', 'Zoom to fit'], ['Esc', 'Deselect'],
     ['Ctrl+T', 'Add title'], ['Shift+T', 'Add subtitle at playhead'], ['F1 / F2', 'Guide / Course'], ['Ctrl+I', 'Import media'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'], ['Ctrl+S', 'Save'], ['Ctrl+E', 'Deliver page'],

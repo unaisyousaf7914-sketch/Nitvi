@@ -3,6 +3,7 @@ import { store } from './store.js';
 import { Renderer } from './gl.js';
 import { mediaUrl, dbToGain, Emitter, clamp } from './util.js';
 import { trackAt } from './tracker.js';
+import { gridLayers } from './multicam.js';
 
 export function drawTitle(canvas, T, w, h) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -118,11 +119,13 @@ class Engine extends Emitter {
   }
 
   // ---------- media elements ----------
-  ensure(clip) {
-    let s = this.sources.get(clip.id);
+  ensure(clip, key = clip.id) {
+    let s = this.sources.get(key);
     const media = store.media(clip.mediaId);
     if (!media) return null;
-    const url = mediaUrl(media.playPath);
+    // proxy mode: small edit proxies for smooth playback; exports always use the full-quality file
+    const useProxy = clip.kind === 'video' && store.ui.proxyMode && !this.exporting && media.editProxy;
+    const url = mediaUrl(useProxy ? media.editProxy : media.playPath);
     if (s && s.url === url) {
       if (s.nodes && s.trackId !== clip.trackId) {
         s.nodes.pan.disconnect();
@@ -131,7 +134,7 @@ class Engine extends Emitter {
       }
       return s;
     }
-    if (s) this.dispose(clip.id);
+    if (s) this.dispose(key);
     const isVideo = clip.kind === 'video';
     const el = document.createElement(isVideo ? 'video' : 'audio');
     el.crossOrigin = 'anonymous';
@@ -162,7 +165,7 @@ class Engine extends Emitter {
       gain.connect(pan); pan.connect(this.bus(clip.trackId).gain);
       s.nodes = { src, hp, low, mid, high, comp, dry, wet, gain, pan };
     }
-    this.sources.set(clip.id, s);
+    this.sources.set(key, s);
     return s;
   }
 
@@ -217,9 +220,9 @@ class Engine extends Emitter {
     return img;
   }
 
-  title(clip, w, h) {
-    let t = this.titles.get(clip.id);
-    if (!t) { t = { canvas: document.createElement('canvas'), key: '' }; this.titles.set(clip.id, t); }
+  title(clip, w, h, k = clip.id) {
+    let t = this.titles.get(k);
+    if (!t) { t = { canvas: document.createElement('canvas'), key: '' }; this.titles.set(k, t); }
     const key = JSON.stringify(clip.title) + w + 'x' + h;
     if (t.key !== key) { drawTitle(t.canvas, clip.title, w, h); t.key = key; t.version = (t.version || 0) + 1; }
     return t;
@@ -296,21 +299,39 @@ class Engine extends Emitter {
     }
   }
 
+  // the timeline being played: active one, or a nested (compound) one
+  _top() { return { tracks: store.project.tracks, clips: store.project.clips }; }
+
   sync(t, playing) {
     const p = store.project;
-    const fps = p.settings.fps;
     const live = new Set();
-    const soloAny = p.tracks.some((tr) => tr.kind === 'audio' && tr.solo);
-    for (const c of p.clips) {
-      if (c.kind !== 'video' && c.kind !== 'audio') continue;
-      live.add(c.id);
-      const track = store.track(c.trackId);
+    this._syncTl(this._top(), t, playing, live, '', 0);
+    this.master.gain.value = dbToGain(p.master.volume || 0);
+    for (const id of [...this.sources.keys()]) if (!live.has(id)) this.dispose(id);
+  }
+
+  _syncTl(tl, t, playing, live, prefix, depth) {
+    const fps = store.project.settings.fps;
+    const soloAny = tl.tracks.some((tr) => tr.kind === 'audio' && tr.solo);
+    for (const c of tl.clips) {
+      const track = tl.tracks.find((x) => x.id === c.trackId);
       const end = c.start + c.duration;
-      const active = c.enabled !== false && t >= c.start && t < end && track && !(c.kind === 'video' && track.hidden);
+      if (c.kind === 'compound') {
+        const nested = store.timelineById(c.ref);
+        const on = c.enabled !== false && track && !track.hidden && t >= c.start - 2 && t < end;
+        if (nested && on && depth < 4) this._syncTl(nested, c.in + (t - c.start), playing && t >= c.start, live, prefix + c.id + '/', depth + 1);
+        continue;
+      }
+      if (c.kind !== 'video' && c.kind !== 'audio') continue;
+      const key = prefix + c.id;
+      live.add(key);
+      // in the multicam grid every angle keeps playing, even the ones not currently cut in
+      const shown = c.enabled !== false || (this.multicamView && depth === 0 && c.kind === 'video' && store.activeTimeline().multicam);
+      const active = shown && t >= c.start && t < end && track && !(c.kind === 'video' && track.hidden);
       const near = c.start - t > 0 && c.start - t < 2;
       const sp = c.props.speed || 1;
       if (active) {
-        const s = this.ensure(c);
+        const s = this.ensure(c, key);
         if (!s) continue;
         const el = s.el;
         const desired = c.in + (t - c.start) * sp;
@@ -338,33 +359,32 @@ class Engine extends Emitter {
           b.pan.pan.value = clamp(track.pan || 0, -1, 1);
         }
       } else if (near) {
-        const s = this.ensure(c);
+        const s = this.ensure(c, key);
         if (!s) continue;
         if (!s.el.paused) s.el.pause();
         if (Math.abs(s.el.currentTime - c.in) > 0.05 && !s.el.seeking) s.el.currentTime = c.in;
         if (s.nodes) s.nodes.gain.gain.value = 0;
       } else {
-        const s = this.sources.get(c.id);
+        const s = this.sources.get(key);
         if (s) {
           if (!s.el.paused) s.el.pause();
           if (s.nodes) s.nodes.gain.gain.value = 0;
         }
       }
     }
-    this.master.gain.value = dbToGain(p.master.volume || 0);
-    for (const id of [...this.sources.keys()]) if (!live.has(id)) this.dispose(id);
-    for (const id of [...this.titles.keys()]) if (!store.clip(id)) this.titles.delete(id);
   }
 
   // ---------- rendering ----------
-  buildLayers(t, outW, outH) {
+  buildLayers(t, outW, outH, tl = this._top(), prefix = '', depth = 0) {
     const p = store.project;
     const W = p.settings.width, H = p.settings.height;
     const layers = [];
-    for (const track of store.videoTracks()) {
+    if (depth === 0) this._titleSeen = new Set();
+    for (const track of tl.tracks.filter((x) => x.kind === 'video')) {
       if (track.hidden) continue;
-      const c = p.clips.find((c) => c.trackId === track.id && c.enabled !== false && t >= c.start && t < c.start + c.duration);
+      const c = tl.clips.find((c) => c.trackId === track.id && c.enabled !== false && t >= c.start && t < c.start + c.duration);
       if (!c) continue;
+      const key = prefix + c.id;
       const lt = t - c.start, end = c.start + c.duration;
       const L = {
         type: c.kind === 'adjustment' ? 'adjust' : 'layer',
@@ -380,8 +400,8 @@ class Engine extends Emitter {
       };
       // masks set to follow the clip's motion track
       if (L.fx && c.trackData && L.fx.some((f) => f.type === 'mask' && f.params.follow)) {
-        const p = trackAt(c, t);
-        if (p) L.fx = L.fx.map((f) => (f.type === 'mask' && f.params.follow ? { ...f, params: { ...f.params, cx: p.u, cy: p.v } } : f));
+        const tp = trackAt(c, t);
+        if (tp) L.fx = L.fx.map((f) => (f.type === 'mask' && f.params.follow ? { ...f, params: { ...f.params, cx: tp.u, cy: tp.v } } : f));
       }
       // camera shake (smooth pseudo-random motion)
       const shake = !this.noFx && c.fx && c.fx.find((e) => e.type === 'shake' && e.enabled !== false);
@@ -391,7 +411,7 @@ class Engine extends Emitter {
         L.x += nz(tt) * a;
         L.y += nz(tt + 11.7) * a;
         L.rotation += nz(tt + 5.3) * a * 0.03;
-        L.scale *= 1 + a / Math.max(1, W) * 1.2; // zoom a bit so edges stay covered
+        L.scale *= 1 + a / Math.max(1, W) * 1.2;
       }
       // transitions
       const applyT = (type, prog, dir) => {
@@ -407,8 +427,18 @@ class Engine extends Emitter {
 
       if (c.kind === 'adjustment') { layers.push(L); continue; }
       if (c.kind === 'solid') { L.solid = true; L.color = c.color; layers.push(L); continue; }
+      if (c.kind === 'compound') {
+        const nested = store.timelineById(c.ref);
+        if (!nested || depth >= 4) continue;
+        const sub = this.buildLayers(c.in + lt, outW, outH, nested, key + '/', depth + 1);
+        L.tex = this.renderer.renderNested(sub, W, H, depth, p.luts, this.bypass);
+        L.sw = W; L.sh = H; L.tw = this.renderer.w; L.th = this.renderer.h; L.fill = true; L.flipV = !L.flipV;
+        layers.push(L);
+        continue;
+      }
       if (c.kind === 'title') {
-        const tt = this.title(c, outW, outH);
+        const tt = this.title(c, outW, outH, key);
+        this._titleSeen.add(key);
         L.source = tt.canvas; L.version = 't' + tt.version; L.sw = outW; L.sh = outH;
         layers.push(L);
         continue;
@@ -422,11 +452,12 @@ class Engine extends Emitter {
         layers.push(L);
         continue;
       }
-      const s = this.ensure(c);
+      const s = this.ensure(c, key);
       if (!s || s.el.readyState < 2) continue;
       L.source = s.el; L.version = true; L.sw = s.el.videoWidth || media.width; L.sh = s.el.videoHeight || media.height;
       layers.push(L);
     }
+    if (depth === 0) for (const k of [...this.titles.keys()]) if (!this._titleSeen.has(k)) this.titles.delete(k);
     return layers;
   }
 
@@ -439,7 +470,9 @@ class Engine extends Emitter {
     const p = store.project;
     const r = this.renderer;
     if (!r.w) return;
-    const layers = this.buildLayers(t, r.w, r.h);
+    r.beginFrame();
+    const grid = this.multicamView && !this.exporting && store.activeTimeline().multicam;
+    const layers = grid ? gridLayers(t, r.w, r.h) : this.buildLayers(t, r.w, r.h);
     r.render(layers, p.settings.width, p.settings.height, p.settings.background, p.luts, this.bypass);
   }
 
@@ -456,19 +489,23 @@ class Engine extends Emitter {
     this.needsRender = true;
   }
 
-  async prepareFrame(t) {
-    const p = store.project;
+  async prepareFrame(t, tl = this._top(), prefix = '', depth = 0) {
     const waits = [];
-    for (const track of store.videoTracks()) {
+    for (const track of tl.tracks.filter((x) => x.kind === 'video')) {
       if (track.hidden) continue;
-      const c = p.clips.find((c) => c.trackId === track.id && c.enabled !== false && t >= c.start && t < c.start + c.duration);
+      const c = tl.clips.find((c) => c.trackId === track.id && c.enabled !== false && t >= c.start && t < c.start + c.duration);
       if (!c) continue;
+      if (c.kind === 'compound') {
+        const nested = store.timelineById(c.ref);
+        if (nested && depth < 4) waits.push(this.prepareFrame(c.in + (t - c.start), nested, prefix + c.id + '/', depth + 1));
+        continue;
+      }
       if (c.kind === 'image') {
         const m = store.media(c.mediaId);
         if (m) { const img = this.image(m); if (!img.complete) waits.push(img.decode().catch(() => {})); }
       }
       if (c.kind !== 'video') continue;
-      const s = this.ensure(c);
+      const s = this.ensure(c, prefix + c.id);
       if (!s) continue;
       const el = s.el;
       const desired = c.in + (t - c.start) * (c.props.speed || 1);

@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('nitvi', {
   makeProxy: (info, id) => ipcRenderer.invoke('media:proxy', info, id),
   stabilize: (info, smoothing, id) => ipcRenderer.invoke('media:stabilize', info, smoothing, id),
   cancelStabilize: () => ipcRenderer.invoke('media:cancelStabilize'),
+  makeEditProxy: (info, width, id) => ipcRenderer.invoke('media:editProxy', info, width, id),
   exists: (file) => ipcRenderer.invoke('media:exists', file),
   openLut: () => ipcRenderer.invoke('dialog:openLut'),
   readText: (file) => ipcRenderer.invoke('file:readText', file),

@@ -767,3 +767,15 @@ body.easy .timeline-toolbar { background: linear-gradient(180deg, #2a1f33, #1f18
 /* course title: plain text so the read-aloud highlight never hides it */
 .co-body h2 { background: none !important; -webkit-text-fill-color: #fff; color: #fff; }
 
+
+/* trim tool cursors */
+body.tool-trim .clip { cursor: ew-resize; }
+body.tool-trim .clip .cname { cursor: move; }
+body.tool-trim .clip .handle { cursor: col-resize; }
+
+
+/* compound clips + timeline switcher */
+.clip.compound { background: repeating-linear-gradient(135deg, #3d2f7a 0 10px, #4a3a90 10px 20px); border-style: double; border-width: 3px; }
+.tl-switch select { max-width: 170px; font-weight: 600; }
+.tl-switch button { padding: 2px 8px; }
+

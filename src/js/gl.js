@@ -604,11 +604,38 @@ export class Renderer {
   // layers: [{type:'layer'|'adjust', ...}] in bottom-to-top order. project space = pw x ph pixels.
   render(layers, pw, ph, bg, luts, bypass) {
     const gl = this.gl;
+    const cur = this._compose(layers, pw, ph, bg, luts, bypass, this.fbos, false);
+    this.cur = cur;
+    // present
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fbos[cur].fb);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  }
+
+  // Called once per frame before nested timelines are composed
+  beginFrame() { this.nestIdx = 0; }
+
+  // Compose a nested (compound) timeline into its own buffer pair and return the texture.
+  renderNested(layers, pw, ph, depth, luts, bypass) {
+    this.nestPool = this.nestPool || [];
+    const i = this.nestIdx = (this.nestIdx || 0) + 1;
+    let pair = this.nestPool[i];
+    if (!pair || pair[0].w !== this.w || pair[0].h !== this.h) {
+      if (pair) pair.forEach((f) => { this.gl.deleteFramebuffer(f.fb); this.gl.deleteTexture(f.tex); });
+      pair = this.nestPool[i] = [this._fbo(this.w, this.h), this._fbo(this.w, this.h)];
+    }
+    const cur = this._compose(layers, pw, ph, null, luts, bypass, pair, true);
+    return pair[cur].tex;
+  }
+
+  _compose(layers, pw, ph, bg, luts, bypass, fbos, transparent) {
+    const gl = this.gl;
     let cur = 0;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbos[0].fb);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[0].fb);
     gl.viewport(0, 0, this.w, this.h);
     const c = hexToRgb(bg || '#000000');
-    gl.clearColor(c[0], c[1], c[2], 1);
+    gl.clearColor(c[0], c[1], c[2], transparent ? 0 : 1);
+    if (transparent) gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
@@ -617,7 +644,7 @@ export class Renderer {
       let tex;
       if (L.type === 'adjust') {
         // copy what is below, then draw the processed version of it on top (opacity = mix)
-        const src = this.fbos[cur], dst = this.fbos[1 - cur];
+        const src = fbos[cur], dst = fbos[1 - cur];
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, src.fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dst.fb);
         gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -625,11 +652,13 @@ export class Renderer {
         tex = src.tex;
         L = { ...L, sw: pw, sh: ph, tw: this.w, th: this.h, fill: true, flipV: !L.flipV, blend: 'normal', scale: L.scale || 1 };
       } else if (L.solid) tex = this.solidTex;
+      else if (L.tex) tex = L.tex;
       else {
         tex = this.uploadSource(L.source, L.version);
         if (!tex) continue;
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbos[cur].fb);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[cur].fb);
+      gl.viewport(0, 0, this.w, this.h);
       gl.enable(gl.BLEND);
       switch (L.blend) {
         case 'add': gl.blendFunc(gl.ONE, gl.ONE); break;
@@ -657,11 +686,7 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.disable(gl.BLEND);
-    this.cur = cur;
-    // present
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fbos[cur].fb);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-    gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    return cur;
   }
 
   readPixels() {

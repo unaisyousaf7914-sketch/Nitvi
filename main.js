@@ -323,6 +323,9 @@ ipcMain.handle('media:stabilize', async (_e, info, smoothing, id) => {
   return ff.stabilize(info, path.join(defaultDir(), 'Stabilized Media'), smoothing, (p) => send('media:proxy-progress', id, p));
 });
 ipcMain.handle('media:cancelStabilize', () => ff.cancelStabilize());
+ipcMain.handle('media:editProxy', async (_e, info, width, id) => {
+  return ff.makeEditProxy(info, path.join(defaultDir(), 'Proxy Media'), width, (p) => send('media:proxy-progress', id, p));
+});
 
 ipcMain.handle('media:exists', async (_e, file) => fs.existsSync(file));
 

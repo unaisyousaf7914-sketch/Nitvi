@@ -109,6 +109,22 @@ async function makeProxy(info, outDir, onProgress) {
   return out;
 }
 
+// Lightweight editing proxy: small, video only, a keyframe every 6 frames so scrubbing is instant.
+async function makeEditProxy(info, outDir, width, onProgress) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const base = path.basename(info.path).replace(/[^\w.-]+/g, '_');
+  const out = path.join(outDir, `${base}.${width}p.${Date.now()}.edit.mp4`);
+  const args = ['-hide_banner', '-y', '-i', info.path, '-map', '0:v:0', '-an',
+    '-vf', `scale='min(${width},iw)':-2`, '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'fastdecode', '-crf', '23',
+    '-g', '6', '-bf', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out];
+  const { code, stderr } = await run(args, (s) => {
+    const t = parseTime(s);
+    if (t != null && info.duration && onProgress) onProgress(Math.min(1, t / info.duration));
+  });
+  if (code !== 0) throw new Error('Proxy failed: ' + stderr.slice(-400));
+  return out;
+}
+
 // ---------- Stabilizer (libvidstab, two passes) ----------
 // smoothing: frames used to smooth the camera path (higher = steadier). Returns the stabilized file path.
 let stabProc = null;
@@ -316,4 +332,4 @@ async function grabFrame(file, t, out) {
   return code === 0 ? out : null;
 }
 
-module.exports = { probe, needsProxy, makeProxy, ExportJob, grabFrame, ffmpegPath, stabilize, cancelStabilize, detectEncoders };
+module.exports = { probe, needsProxy, makeProxy, ExportJob, grabFrame, ffmpegPath, stabilize, cancelStabilize, detectEncoders, makeEditProxy };

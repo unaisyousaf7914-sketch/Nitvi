@@ -87,6 +87,21 @@ export const MODULES = [
         tips: ['B switches to the Blade tool: click anywhere on a clip to cut there. A switches back to the Select tool.', 'Hold Alt while clicking a clip to select only the video or only the audio.']
       },
       {
+        id: 'smooth-playback', title: 'Smooth playback with proxies', minutes: 4, page: 'edit',
+        goal: 'Edit 4K and 8K footage smoothly, even on a laptop.',
+        body: [
+          'Large video files (4K, 8K, high bit-rate camera files) can stutter during playback. Professionals edit with proxies: small copies that play smoothly, while the final export still uses the original full-quality files.',
+          { steps: [
+            'Click Proxy at the top of the viewer. Nitvi makes small 960-pixel copies of your large videos in the background (a P appears on their thumbnails).',
+            'Keep editing while they are made. Each clip switches to its proxy as soon as it is ready.',
+            'When you export, Nitvi automatically uses the original files, so the result is full quality.'
+          ] },
+          'Also try Playback quality next to the Proxy button: Half or Quarter renders effects and color at a lower resolution while you edit, which makes heavy effects play smoothly. It does not change your export.'
+        ],
+        practice: 'Import a 4K clip, turn on Proxy mode, and compare how smoothly it scrubs before and after.',
+        tips: ['Proxies are stored in C:\\Nitvi\\media\\Proxy Media. You can delete that folder at any time; Nitvi recreates proxies when needed.']
+      },
+      {
         id: 'navigation', title: 'Moving around like a pro', minutes: 4, page: 'edit',
         goal: 'Work fast with the keyboard instead of the mouse.',
         body: [
@@ -181,6 +196,58 @@ export const MODULES = [
         ],
         practice: 'Add a title "My first Nitvi video" with a fade, and three subtitles for the first sentences spoken in your clip.',
         tips: ['Drag a title directly in the viewer to move it. Hold Alt and scroll over the viewer to resize it.']
+      },
+      {
+        id: 'trim-tools', title: 'Pro trimming: roll, slip and slide', minutes: 6, page: 'edit',
+        goal: 'Fine-tune cuts without leaving gaps or moving other clips.',
+        body: [
+          'Press T for the Trim tool. Where you grab a clip decides what happens:',
+          { list: [
+            'Roll (grab the line between two clips): moves the cut point. One clip gets longer and the other shorter, so the total length never changes. Perfect for nudging a cut a few frames earlier or later.',
+            'Slip (grab the middle of a clip): keeps the clip in the same place and length, but shows an earlier or later part of the source. Use it when the timing is right but you want a different moment inside the shot.',
+            'Slide (grab the name bar at the top of a clip): moves the clip between its neighbors. The clip before it and the clip after it shorten or lengthen to fit.',
+            'Ripple (grab an outer edge with no neighbor): trims and moves everything after it, so no gap appears.'
+          ] },
+          'A slip only works if the clip has unused footage before or after the part you see. If a clip already shows all of its source, there is nothing to slip to.',
+          'Press A to go back to the normal Select tool.'
+        ],
+        practice: 'Put three clips back to back. Roll the first cut 10 frames later, slip the middle clip, then slide it half a second.',
+        tips: ['Hold Alt while trimming to change only the video or only the audio of a linked clip, which is great for J-cuts and L-cuts.']
+      },
+      {
+        id: 'timelines', title: 'Timelines and compound clips', minutes: 5, page: 'edit',
+        goal: 'Organize big projects with several timelines and nested clips.',
+        body: [
+          'One project can hold many timelines, for example a long version, a 60-second cut and a vertical version. Use the timeline menu at the far left of the timeline toolbar (the ⋯ button) to create, duplicate, rename or delete timelines, and the drop-down to switch between them.',
+          { h: 'Compound clips' },
+          'A compound clip packs several clips into one, like a folder. Select the clips and press Alt+C (or right-click → Create compound clip). They become a single clip that you can move, trim, color grade and add effects to as one piece.',
+          { list: [
+            'Double-click a compound clip to open it and edit what is inside.',
+            'Use the drop-down to go back to the main timeline.',
+            'Right-click → Decompose puts the clips back on the timeline.'
+          ] },
+          'Example: build a 5-clip intro, make it a compound clip called "Intro", then copy it to the start of every episode.'
+        ],
+        practice: 'Turn your title and the first two clips into a compound clip, give it a Quick look, then open it and change the title text.',
+        tips: ['Duplicate a timeline before trying big changes. It is a free safety copy.']
+      },
+      {
+        id: 'multicam', title: 'Multicam editing', minutes: 6, page: 'edit',
+        goal: 'Edit a shoot recorded with several cameras by switching angles live.',
+        body: [
+          'When an event is filmed with 2 to 4 cameras at the same time, multicam editing lets you cut between them like a TV director.',
+          { steps: [
+            'Import the video from every camera.',
+            'Open the timeline menu (⋯) and choose Create multicam from camera angles.',
+            'Tick the angles, keep Sync: By sound, and press Create. Nitvi lines the cameras up by their sound, even if they started recording at different times.',
+            'The new multicam timeline opens with the Multicam grid in the viewer: every angle plays at once, and the angle being used is framed in red.',
+            'Press Play, and while it plays press 1, 2, 3 or 4 to cut to that camera. Every key press makes a cut.',
+            'Stop, turn the Multicam grid off to watch the result, and fix any cut with the Trim tool or by pressing a number again at that spot.'
+          ] },
+          'Only camera 1’s sound is kept, so the sound stays continuous while the picture changes. Use the best microphone as camera 1.'
+        ],
+        practice: 'Film the same thing with two phones, then make a multicam edit with at least six angle changes.',
+        tips: ['Clap your hands once at the start of filming. A sharp sound makes automatic sync very reliable.']
       },
       {
         id: 'keyframes', title: 'Keyframes and animation', minutes: 6, page: 'edit',

@@ -162,7 +162,7 @@ export function renderPool() {
     const st = status.get(m.id);
     const icon = m.type === 'audio' ? '♫' : m.type === 'image' ? '🖼' : '🎞';
     const thumb = el('div', { class: 'thumb', style: m._thumb ? { backgroundImage: `url("${m._thumb}")` } : {} }, m._thumb ? '' : icon);
-    thumb.appendChild(el('span', { class: 'kind' }, m.type === 'video' ? (m.hasAudio ? 'A/V' : 'V') : m.type === 'audio' ? 'A' : 'IMG'));
+    thumb.appendChild(el('span', { class: 'kind' }, (m.type === 'video' ? (m.hasAudio ? 'A/V' : 'V') : m.type === 'audio' ? 'A' : 'IMG') + (m.editProxy ? ' · P' : '')));
     if (m.type !== 'image') thumb.appendChild(el('span', { class: 'badge' }, shortTime(m.duration)));
     if (st) {
       thumb.appendChild(el('div', { class: 'status' }, st.text));
@@ -213,6 +213,34 @@ export function renderPool() {
       ]);
     });
     grid.appendChild(item);
+  }
+}
+
+// ---------- edit proxies (background queue) ----------
+let proxyQueueRunning = false;
+export async function generateEditProxies() {
+  if (proxyQueueRunning) return;
+  proxyQueueRunning = true;
+  try {
+    for (const m of store.project.media) {
+      if (m.type !== 'video' || m.editProxy || m._missing) continue;
+      if (!store.ui.proxyMode) break; // user switched proxy mode off
+      if ((m.width || 0) <= 1280) { m.editProxy = null; continue; } // already small: no proxy needed
+      status.set(m.id, { text: 'Making proxy…', progress: 0 });
+      renderPool();
+      try {
+        m.editProxy = await api.makeEditProxy({ path: m.path, duration: m.duration }, 960, m.id);
+        store.project.clips.filter((c) => c.mediaId === m.id).forEach((c) => engine.dispose(c.id));
+        engine.needsRender = true;
+      } catch (e) {
+        toast('Could not make a proxy for ' + m.name);
+      }
+      status.delete(m.id);
+      renderPool();
+    }
+    store.commit('proxies');
+  } finally {
+    proxyQueueRunning = false;
   }
 }
 
@@ -284,6 +312,7 @@ export async function checkMissing() {
     const ok = await api.exists(m.path);
     m._missing = !ok;
     if (m.proxy && !(await api.exists(m.proxy))) { m.playPath = m.path; m.proxy = null; }
+    if (m.editProxy && !(await api.exists(m.editProxy))) m.editProxy = null;
     if (ok) generateVisuals(m);
   }
   const missing = store.project.media.filter((m) => m._missing);
