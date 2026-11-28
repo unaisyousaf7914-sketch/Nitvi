@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { engine } from './engine.js';
 import { BRAND } from './brands.js';
+import { subtitleClips, toSRT } from './subtitles.js';
 import { $, el, toast, dbToGain, timecode, clamp } from './util.js';
 
 const PRESETS = [
@@ -23,7 +24,9 @@ const FORMATS = [
   ['webm', 'WebM (VP9)', 'webm'], ['gif', 'GIF', 'gif'], ['mp3', 'MP3 audio', 'mp3'], ['wav', 'WAV audio', 'wav']
 ];
 
-const cfg = { preset: 'master', format: 'mp4-h264', width: 0, quality: 16, speed: 'medium', range: 'all', name: '' };
+const cfg = { preset: 'master', format: 'mp4-h264', width: 0, quality: 16, speed: 'medium', range: 'all', name: '', gpu: true, srt: true };
+let encoders = null; // detected GPU encoders
+window.nitvi.exportEncoders().then((e) => { encoders = e; if (store.ui.page === 'deliver' && !job) renderDeliver(); });
 let job = null;
 const history = [];
 
@@ -108,29 +111,44 @@ export async function startRender(outputOverride, cfgOverride) {
   const entry = { name: output.split(/[\\/]/).pop(), output, status: 'Rendering…', progress: 0 };
   history.unshift(entry);
   renderDeliver();
+  const useYuv = w % 8 === 0 && h % 4 === 0;
   try {
     await window.nitvi.exportStart({
+      pixfmt: useYuv ? 'yuv420p' : 'rgba',
       output, width: w, height: h, fps, duration: re - rs, format: cfg.format, crf: cfg.quality, preset: cfg.speed,
-      audio: audioList(rs, re), masterVolume: dbToGain(store.project.master.volume || 0), audioOnly
+      audio: audioList(rs, re), masterVolume: dbToGain(store.project.master.volume || 0), audioOnly, useGpu: cfg.gpu
     });
     if (!audioOnly) {
       await engine.beginExport(w, h);
+      // Pipeline per frame f: render -> GPU converts to YUV -> async readback starts;
+      // while that frame is read back and sent to the encoder, the next source frame is already seeking.
+      const R = engine.renderer;
       let pending = Promise.resolve();
+      const send = async (rd) => {
+        const px = await R.readFinish(rd);
+        await pending; // at most one frame waiting in the encoder pipe
+        pending = window.nitvi.exportFrame(px);
+      };
+      let prep = engine.prepareFrame(rs);
       for (let f = 0; f < total; f++) {
         if (job.cancel) throw new Error('cancelled');
         const t = rs + f / fps;
-        await engine.prepareFrame(t);
+        await prep;
         engine.renderAt(t);
-        const px = engine.renderer.readPixels();
-        await pending; // previous frame written -> keep at most one frame in flight
-        pending = window.nitvi.exportFrame(px);
+        const rd = R.readStart(useYuv);
+        prep = f + 1 < total ? engine.prepareFrame(rs + (f + 1) / fps) : Promise.resolve();
+        await send(rd);
         if (f % 3 === 0) updateProgress(entry, (f + 1) / total, t);
       }
+      await prep;
       await pending;
     }
     entry.status = 'Finishing…';
     updateProgress(entry, 1);
     await window.nitvi.exportFinish();
+    // side-car subtitle file next to the video
+    const subs = subtitleClips().filter((c) => c.start < re && c.start + c.duration > rs);
+    if (cfg.srt && subs.length && !audioOnly) await window.nitvi.saveSubs(toSRT(subs, rs), output.replace(/\.[^.\\/]+$/, '') + '.srt', true);
     const secs = (performance.now() - job.started) / 1000;
     entry.status = `Done in ${secs.toFixed(1)} s`;
     entry.done = true;
@@ -204,8 +222,23 @@ export function renderDeliver() {
     audioOnly ? null : row('Resolution', res),
     audioOnly ? null : row('Output', el('span', {}, `${w} x ${h} @ ${cfg.format === 'gif' ? Math.min(15, s.fps) : s.fps} fps`)),
     ['mp4-h264', 'mp4-h265', 'webm'].includes(cfg.format) ? row('Quality', q) : null,
-    ['mp4-h264', 'mp4-h265'].includes(cfg.format) ? row('Encoder speed', sp) : null,
+    ['mp4-h264', 'mp4-h265'].includes(cfg.format) ? row('Encoder', (() => {
+      const s = el('select', {}, [
+        el('option', { value: 'gpu' }, encoders == null ? 'GPU (detecting…)' : encoders.length ? `GPU: ${encoders[0].label} (fast)` : 'GPU (none found, uses CPU)'),
+        el('option', { value: 'cpu' }, 'CPU: x264/x265 (smallest files)')
+      ]);
+      s.value = cfg.gpu ? 'gpu' : 'cpu';
+      s.addEventListener('change', () => { cfg.gpu = s.value === 'gpu'; renderDeliver(); });
+      return s;
+    })()) : null,
+    ['mp4-h264', 'mp4-h265'].includes(cfg.format) && !(cfg.gpu && encoders && encoders.length) ? row('Encoder speed', sp) : null,
     row('Range', rg),
+    subtitleClips().length && !audioOnly ? row('Subtitles', (() => {
+      const cb = el('input', { type: 'checkbox' });
+      cb.checked = cfg.srt;
+      cb.addEventListener('change', () => (cfg.srt = cb.checked));
+      return el('label', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, cb, `Also save .srt file (${subtitleClips().length} subtitles, burned in too)`);
+    })()) : null,
     row('Duration', el('span', {}, timecode(re - rs, s.fps)))
   );
   const btn = el('button', { class: 'primary big', disabled: !!job, onclick: startRender }, job ? 'Rendering…' : '▶  Render');

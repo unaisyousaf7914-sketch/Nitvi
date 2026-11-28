@@ -3,6 +3,7 @@ import { store, ANIMATABLE, defaultProps } from './store.js';
 import { engine } from './engine.js';
 import { $, el, timecode, toast, clamp } from './util.js';
 import { videoFxSection, audioFxSection } from './fx.js';
+import { looksSection } from './easy.js';
 import { pickArea, trackClip, attachToTrack, blurTrackedArea, stabilizeClip } from './tracker.js';
 
 let refreshers = [];
@@ -172,18 +173,19 @@ export function renderInspector() {
           liveCommit('reset transform'); renderInspector(); engine.needsRender = true;
         } }, 'Reset Transform'))
       ]));
-      body.appendChild(section('Cropping', [
+      body.appendChild(advSec(section('Cropping', [
         slider({ label: 'Crop left', min: 0, max: 0.5, step: 0.001, ...prop(v, 'cropL'), scale: 100, decimals: 1 }),
         slider({ label: 'Crop right', min: 0, max: 0.5, step: 0.001, ...prop(v, 'cropR'), scale: 100, decimals: 1 }),
         slider({ label: 'Crop top', min: 0, max: 0.5, step: 0.001, ...prop(v, 'cropT'), scale: 100, decimals: 1 }),
         slider({ label: 'Crop bottom', min: 0, max: 0.5, step: 0.001, ...prop(v, 'cropB'), scale: 100, decimals: 1 })
-      ], false));
+      ], false)));
     }
-    body.appendChild(section('Composite', [
+    if (v.grade && (v.kind === 'video' || v.kind === 'image')) body.appendChild(looksSection(v, section));
+    body.appendChild(advSec(section('Composite', [
       slider({ label: 'Opacity', min: 0, max: 1, step: 0.01, ...prop(v, 'opacity'), scale: 100, decimals: 0 }),
       v.kind !== 'adjustment' ? selectField('Blend mode', [['normal', 'Normal'], ['add', 'Add'], ['screen', 'Screen'], ['multiply', 'Multiply']], () => v.props.blend, (x) => (v.props.blend = x)) : null
-    ]));
-    body.appendChild(videoFxSection(v, { slider, selectField, section, commit: liveCommit, rerender: renderInspector }));
+    ])));
+    body.appendChild(advSec(videoFxSection(v, { slider, selectField, section, commit: liveCommit, rerender: renderInspector })));
     const maxFade = () => Math.min(10, v.duration);
     const transOpts = [['fade', 'Cross dissolve / fade'], ['dip', 'Dip to color'], ['wipe', 'Wipe'], ['slide', 'Slide'], ['zoom', 'Zoom']];
     body.appendChild(section('Video Transitions', [
@@ -193,8 +195,8 @@ export function renderInspector() {
       selectField('Out type', transOpts, () => v.props.transOut, (x) => (v.props.transOut = x)),
       el('div', { class: 'muted', style: { fontSize: '11px' } }, 'Tip: overlap two clips on different tracks and fade the top one for a cross dissolve.')
     ]));
-    if (v.kind === 'video') body.appendChild(speedSection(v));
-    if (v.kind === 'video') body.appendChild(trackingSection(v));
+    if (v.kind === 'video') body.appendChild(advSec(speedSection(v)));
+    if (v.kind === 'video') body.appendChild(advSec(trackingSection(v)));
   }
 
   if (a) {
@@ -206,8 +208,8 @@ export function renderInspector() {
       slider({ label: 'Fade in', min: 0, max: Math.min(10, a.duration), step: 1 / store.fps, get: () => a.props.fadeIn, set: (x) => (a.props.fadeIn = x) }),
       slider({ label: 'Fade out', min: 0, max: Math.min(10, a.duration), step: 1 / store.fps, get: () => a.props.fadeOut, set: (x) => (a.props.fadeOut = x) })
     ]));
-    body.appendChild(audioFxSection(a, { slider, section, commit: liveCommit, rerender: renderInspector }));
-    if (!v) body.appendChild(speedSection(a));
+    body.appendChild(advSec(audioFxSection(a, { slider, section, commit: liveCommit, rerender: renderInspector })));
+    if (!v) body.appendChild(advSec(speedSection(a)));
   }
 }
 
@@ -262,6 +264,9 @@ function trackingSection(c) {
   }
   return section('Tracking & Stabilization', items, true);
 }
+
+// sections only shown in Pro mode
+function advSec(s) { s.classList.add('adv'); return s; }
 
 function speedSection(c) {
   const group = store.linked(c).filter((k) => k.kind === 'video' || k.kind === 'audio');

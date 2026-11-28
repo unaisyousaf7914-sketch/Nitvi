@@ -137,6 +137,10 @@ function buildMenu() {
         { label: 'Add Title', accelerator: 'CmdOrCtrl+T', click: cmd('addTitle') },
         { label: 'Add Solid Color', click: cmd('addSolid') },
         { type: 'separator' },
+        { label: 'Add Subtitle at Playhead', click: cmd('addSubtitle') },
+        { label: 'Import Subtitles (.srt/.vtt)...', click: cmd('importSubs') },
+        { label: 'Export Subtitles (.srt)...', click: cmd('exportSubs') },
+        { type: 'separator' },
         { label: 'Add Marker', click: cmd('marker') }
       ]
     },
@@ -354,8 +358,31 @@ ipcMain.handle('dialog:exportPath', async (_e, defName, ext) => {
   return r.canceled ? null : r.filePath;
 });
 
+ipcMain.handle('subs:open', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Import Subtitles', defaultPath: defaultDir(), filters: [{ name: 'Subtitles', extensions: ['srt', 'vtt'] }], properties: ['openFile'] });
+  if (r.canceled) return null;
+  return { path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
+});
+
+ipcMain.handle('subs:save', async (_e, text, name, direct) => {
+  let target = name;
+  if (!direct) {
+    const r = await dialog.showSaveDialog(win, { title: 'Export Subtitles', defaultPath: inDefault(path.basename(name)), filters: [{ name: 'SubRip', extensions: ['srt'] }] });
+    if (r.canceled) return null;
+    target = r.filePath;
+  }
+  fs.writeFileSync(target, '﻿' + text, 'utf8');
+  return target;
+});
+
+ipcMain.handle('export:encoders', async () => ff.detectEncoders());
+
 ipcMain.handle('export:start', async (_e, opts) => {
   if (exportJob) exportJob.cancel();
+  if (opts.useGpu) {
+    const encs = await ff.detectEncoders();
+    opts.hw = encs[0] || null;
+  }
   exportJob = new ff.ExportJob(opts);
   exportJob.start();
   return true;

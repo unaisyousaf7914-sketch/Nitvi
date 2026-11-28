@@ -271,6 +271,37 @@ void main() {
   outColor = vec4(pre, a);
 }`;
 
+// RGBA frame -> packed I420 (BT.709, limited range). Output texel = 4 consecutive bytes of a plane.
+const FS_YUV = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uSize;
+out vec4 o;
+vec3 rgbAt(vec2 p) { return texture(uSrc, vec2(p.x / uSize.x, 1.0 - p.y / uSize.y)).rgb; }
+float fY(vec3 c) { return (16.0 + 219.0 * dot(c, vec3(0.2126, 0.7152, 0.0722))) / 255.0; }
+float fU(vec3 c) { return (128.0 + 224.0 * (-0.1146 * c.r - 0.3854 * c.g + 0.5 * c.b)) / 255.0; }
+float fV(vec3 c) { return (128.0 + 224.0 * (0.5 * c.r - 0.4542 * c.g - 0.0458 * c.b)) / 255.0; }
+void main() {
+  int W = int(uSize.x), H = int(uSize.y);
+  int x = int(gl_FragCoord.x), r = int(gl_FragCoord.y);
+  vec4 res;
+  if (r < H) {
+    for (int k = 0; k < 4; k++) res[k] = fY(rgbAt(vec2(float(4 * x + k) + 0.5, float(r) + 0.5)));
+  } else {
+    int q = H / 4;
+    bool isV = r >= H + q;
+    int rr = r - H - (isV ? q : 0);
+    int cw = W / 2;
+    for (int k = 0; k < 4; k++) {
+      int i = rr * W + 4 * x + k;
+      int ux = i - (i / cw) * cw, uy = i / cw;
+      vec3 c = rgbAt(vec2(float(2 * ux + 1), float(2 * uy + 1)));
+      res[k] = isV ? fV(c) : fU(c);
+    }
+  }
+  o = clamp(res, 0.0, 1.0);
+}`;
+
 function compile(gl, type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
@@ -638,6 +669,82 @@ export class Renderer {
     const out = new Uint8Array(this.w * this.h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbos[this.cur || 0].fb);
     gl.readPixels(0, 0, this.w, this.h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    return out;
+  }
+
+  // Can this output size be packed as I420 (YUV 4:2:0)? Width must be /8 and height /4.
+  yuvOk() { return this.w % 8 === 0 && this.h % 4 === 0; }
+
+  // GPU pass: convert the finished RGBA frame into planar I420 bytes packed into an RGBA8 target
+  // of (w/4) x (1.5h): Y rows first, then U rows, then V rows (top-down, ready for the encoder).
+  _yuvPass() {
+    const gl = this.gl;
+    if (!this.yuvProg) {
+      this.yuvProg = program(gl, FS_YUV);
+    }
+    const tw = this.w / 4, th = this.h * 1.5;
+    if (!this.yuv || this.yuv.w !== tw || this.yuv.h !== th) {
+      if (this.yuv) { gl.deleteFramebuffer(this.yuv.fb); gl.deleteTexture(this.yuv.tex); }
+      this.yuv = this._fbo(tw, th);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.yuv.fb);
+    gl.viewport(0, 0, tw, th);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.yuvProg.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.fbos[this.cur || 0].tex);
+    gl.uniform1i(this.yuvProg.u.uSrc, 0);
+    gl.uniform2f(this.yuvProg.u.uSize, this.w, this.h);
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, -1, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1]), gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.viewport(0, 0, this.w, this.h);
+    return { fb: this.yuv.fb, w: tw, h: th };
+  }
+
+  // Asynchronous readback through pixel-pack buffers: start the copy now, collect it later,
+  // so the GPU->CPU transfer overlaps with preparing the next frame.
+  // yuv=true returns I420 bytes (w*h*1.5) instead of RGBA (w*h*4).
+  readStart(yuv = false) {
+    const gl = this.gl;
+    const src = yuv ? this._yuvPass() : { fb: this.fbos[this.cur || 0].fb, w: this.w, h: this.h };
+    const size = src.w * src.h * 4;
+    this.pbos = this.pbos || [];
+    if (!this.pbos.length || this.pbos[0].size !== size) {
+      this.pbos.forEach((p) => gl.deleteBuffer(p.buf));
+      this.pbos = [0, 1, 2].map(() => {
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, size, gl.STREAM_READ);
+        return { buf, size };
+      });
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      this.pboIdx = 0;
+    }
+    const p = this.pbos[this.pboIdx++ % this.pbos.length];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, src.fb);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p.buf);
+    gl.readPixels(0, 0, src.w, src.h, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return { p, fence, size };
+  }
+
+  async readFinish(r) {
+    const gl = this.gl;
+    for (let i = 0; i < 2000; i++) {
+      const s = gl.clientWaitSync(r.fence, 0, 0);
+      if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED) break;
+      if (s === gl.WAIT_FAILED) break;
+      await new Promise((res) => setTimeout(res, 1));
+    }
+    gl.deleteSync(r.fence);
+    const out = new Uint8Array(r.size);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, r.p.buf);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     return out;
   }
 

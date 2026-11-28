@@ -1,0 +1,437 @@
+// The Nitvi Course: lessons from first steps to professional techniques.
+// Each lesson: id, title, minutes, page (the editor page it is about), goal, body (paragraph/list blocks), practice, tips.
+// Blocks: string = paragraph, { steps: [...] } = numbered steps, { list: [...] } = bullet list, { h: '...' } = sub-heading.
+
+export const MODULES = [
+  {
+    id: 'm1', title: 'Module 1 · Getting started', lessons: [
+      {
+        id: 'welcome', title: 'Welcome to Nitvi', minutes: 4, page: 'edit',
+        goal: 'Know what every part of the screen is for.',
+        body: [
+          'Nitvi is your own video editor. It can do simple edits in a few clicks, and it also has the professional tools that film editors use: color grading, visual effects, green screen, motion tracking and audio mixing.',
+          'Nitvi is organized into pages, like the chapters of a film workflow. You move left to right along the page bar at the bottom of the window.',
+          { list: [
+            'Media: bring in your files, preview them and check their details.',
+            'Edit: the timeline. This is where you build the story by placing, cutting and arranging clips.',
+            'Fusion: visual effects as a chain of nodes.',
+            'Color: give every shot the right look, from fixing mistakes to creating a cinematic style.',
+            'Audio: balance voices, music and sound effects.',
+            'Deliver: turn your timeline into a finished video file.'
+          ] },
+          'On the Edit page you will see four areas. Top left is the Media Pool with your files. Top middle is the Viewer, which shows the frame under the playhead. Top right is the Inspector, where you change whatever is selected. The bottom half is the Timeline, where time runs from left to right and tracks are stacked from bottom to top.',
+          'Do not worry about learning everything at once. Every professional started with the same three moves: put a clip on the timeline, cut it, and move it. The next lessons teach exactly that.'
+        ],
+        practice: 'Click each page on the page bar once and say out loud what it is for. Then come back to the Edit page.',
+        tips: ['Press Shift+1 to Shift+6 to jump between pages.', 'If you ever feel lost, press F1 to open the Guide.']
+      },
+      {
+        id: 'projects', title: 'Projects, resolution and frame rate', minutes: 5, page: 'edit',
+        goal: 'Create a project with the right settings for where the video will be watched.',
+        body: [
+          'A project holds one edit: your timeline, the list of media it uses, and all your changes. Nitvi saves projects in C:\\Nitvi\\media so you always know where they are.',
+          'Two settings matter most. Resolution is the size of the picture in pixels. Frame rate is how many pictures per second the video shows.',
+          { h: 'Choosing a resolution' },
+          { list: [
+            'YouTube and TV: 16:9 landscape, such as 1920×1080 (Full HD), 3840×2160 (4K) or 7680×4320 (8K). Nitvi starts new projects in 8K, the highest quality.',
+            'TikTok, Reels and Shorts: 9:16 vertical, 1080×1920.',
+            'Instagram feed: 1:1 square (1080×1080) or 4:5 portrait (1080×1350).'
+          ] },
+          { h: 'Choosing a frame rate' },
+          { list: [
+            '24 fps gives the classic cinema feel.',
+            '25 fps is common in Europe and much of Asia.',
+            '30 fps is the usual choice for online video.',
+            '50 or 60 fps gives very smooth motion for sports and gaming.'
+          ] },
+          'The golden rule: match the frame rate of your camera footage. If your phone records at 30 fps, use a 30 fps project. Mixing frame rates can make motion look jerky.',
+          'You can change both settings later in Settings at the top right. Higher resolutions look sharper but render more slowly, so if exports feel slow you can always export a smaller size on the Deliver page.'
+        ],
+        practice: 'Use a Quick start tile on the Home screen to create a TikTok project, then open Settings and look at the values it chose.',
+        tips: ['Name your projects clearly, for example "2026-12 Wedding highlights", so they are easy to find later.']
+      },
+      {
+        id: 'import', title: 'Importing and organizing media', minutes: 4, page: 'media',
+        goal: 'Get all your footage, music and pictures into the Media Pool.',
+        body: [
+          'Everything you edit must first be imported into the Media Pool. Nitvi never moves or changes your original files; it only remembers where they are.',
+          { steps: [
+            'Click Import (or press Ctrl+I) and choose your files, or click the folder button to import a whole folder and all its subfolders.',
+            'You can also drag files from Windows Explorer straight onto the Nitvi window.',
+            'Wait for the thumbnails to appear. Files that Windows cannot play directly, such as ProRes or HEVC, get an optimized copy automatically.'
+          ] },
+          'Move the mouse across a video thumbnail to skim through it without playing. Use the slider at the bottom of the Media Pool to make thumbnails bigger or smaller, and the search box to find a clip by name.',
+          'On the Media page, click a clip to watch it in the viewer and see its details: resolution, frame rate, length and codec. Checking the frame rate here tells you which project frame rate to use.',
+          'Important: if you move or rename your original files later, Nitvi shows them with a red outline as offline. Keep your footage in one folder per project to avoid this.'
+        ],
+        practice: 'Import a folder of your own clips and find the longest one using the duration labels.',
+        tips: ['Right-click a clip for more options: append to the timeline, insert at the playhead, reveal in folder.']
+      },
+      {
+        id: 'first-edit', title: 'Your first edit', minutes: 7, page: 'edit',
+        goal: 'Place clips, trim them and remove the parts you do not want.',
+        body: [
+          'Editing is mostly about removing. Good videos keep the best moments and cut everything else.',
+          { steps: [
+            'Drag a clip from the Media Pool onto track V1 at the start of the timeline. If the video has sound, a linked audio clip appears on A1.',
+            'Press Space to play. Press Space again to stop.',
+            'Trim the start: move the mouse to the left edge of the clip until the cursor changes, then drag right. Trim the end the same way from the right edge.',
+            'Cut in the middle: move the playhead to the point and press Ctrl+B (Split). The clip becomes two clips.',
+            'Select the part you do not want and press Delete. Press Shift+Delete instead to delete and close the gap at the same time (ripple delete).',
+            'Drag the next clip so it starts exactly where the first one ends. Snapping makes it click into place.'
+          ] },
+          'Tip for clean cuts: cut on action. If someone sits down, cut while they are moving. The movement hides the cut and makes your edit feel smooth.',
+          'Made a mistake? Press Ctrl+Z to undo. Nitvi remembers 200 steps, so you can experiment freely.'
+        ],
+        practice: 'Take one long clip and cut it into three short highlights of about 3 seconds each, with no gaps between them.',
+        tips: ['B switches to the Blade tool: click anywhere on a clip to cut there. A switches back to the Select tool.', 'Hold Alt while clicking a clip to select only the video or only the audio.']
+      },
+      {
+        id: 'navigation', title: 'Moving around like a pro', minutes: 4, page: 'edit',
+        goal: 'Work fast with the keyboard instead of the mouse.',
+        body: [
+          'Professional editors keep one hand on the keyboard. These shortcuts will double your speed.',
+          { list: [
+            'Space: play or pause.',
+            'J, K, L: play backward, stop, play forward. Press L twice to play at double speed. This is called shuttling.',
+            'Left and Right arrows: move one frame. Add Shift to move one second.',
+            'Up and Down arrows: jump to the previous or next cut.',
+            'Home and End: go to the start or end of the timeline.',
+            'I and O: mark an in point and an out point, for example to loop a section or export only part of the timeline.',
+            'Plus and Minus, or Ctrl+mouse wheel: zoom the timeline in and out. Shift+Z fits the whole timeline on screen.'
+          ] },
+          'Hover over the timeline to see the exact time under the mouse. Drag in the ruler at the top of the timeline to scrub through your video quickly.'
+        ],
+        practice: 'Watch your edit using only J, K and L. Then use the Up and Down arrows to jump to every cut.',
+        tips: ['M adds a marker at the playhead. Use markers to note places to fix later; double-click one to give it a name.']
+      }
+    ]
+  },
+  {
+    id: 'm2', title: 'Module 2 · The craft of editing', lessons: [
+      {
+        id: 'jl-cuts', title: 'Pro cuts: J-cuts and L-cuts', minutes: 6, page: 'edit',
+        goal: 'Make conversations and scene changes feel natural.',
+        body: [
+          'In real life we often hear something before we see it. Editors copy this with split edits.',
+          { list: [
+            'L-cut: the picture changes to the next shot, but the sound from the first shot keeps playing for a moment. The audio clip makes an L shape on the timeline.',
+            'J-cut: you hear the next shot before you see it. The audio starts early, making a J shape.'
+          ] },
+          { steps: [
+            'Select the video and audio of a clip and press Ctrl+L to unlink them.',
+            'Hold Alt and drag the edge of only the audio clip to make it longer or shorter than the video.',
+            'Play across the cut and listen. It should feel smoother than a straight cut.'
+          ] },
+          'Use J-cuts to lead into a new scene with its sound (waves before we see the beach). Use L-cuts in interviews so a speaker’s voice continues while we see the person listening.'
+        ],
+        practice: 'Make one J-cut and one L-cut between two clips with sound.',
+        tips: ['Ctrl+L again re-links the clips so they move together.']
+      },
+      {
+        id: 'rhythm', title: 'Pacing and rhythm', minutes: 5, page: 'edit',
+        goal: 'Decide how long each shot should stay on screen.',
+        body: [
+          'Pacing is how fast your edit feels. Short shots feel energetic, long shots feel calm and thoughtful.',
+          { list: [
+            'Fast content (TikTok, sport, trailers): shots of 1 to 2 seconds.',
+            'Vlogs and tutorials: 3 to 6 seconds, and cut out pauses and "umm"s.',
+            'Emotional or cinematic scenes: let shots breathe for 5 seconds or more.'
+          ] },
+          'Cutting to music makes edits feel professional. Play your music, press M on every strong beat to drop markers, then make your cuts land on the markers. With snapping on, clips stick to markers.',
+          'Ripple mode (the Ripple button in the toolbar) is useful here. When you trim a clip, everything after it moves along, so you never leave gaps.'
+        ],
+        practice: 'Put a music track on A2, mark 8 beats, and cut 8 clips so each change happens on a beat.',
+        tips: ['Watch your edit once without sound. If it is still interesting, the picture edit is strong.']
+      },
+      {
+        id: 'transitions', title: 'Transitions done right', minutes: 4, page: 'edit',
+        goal: 'Use transitions only where they help the story.',
+        body: [
+          'Most professional films use plain cuts 95 percent of the time. Transitions are special moments, so use them on purpose.',
+          { list: [
+            'Cross dissolve: time passing or a soft change of mood.',
+            'Dip to black or color: the end of a chapter or a big time jump.',
+            'Wipe and slide: playful, energetic content.',
+            'Zoom: fast, modern social media style.'
+          ] },
+          { steps: [
+            'Select a clip and open Video Transitions in the Inspector.',
+            'Set the In or Out duration (0.5 to 1 second is typical) and choose the type.',
+            'For a true cross dissolve between two clips, overlap them on V1 and V2 and fade in the top clip.'
+          ] },
+          'Fade the very first clip in from black and the last clip out to black. It instantly makes a video feel finished.'
+        ],
+        practice: 'Add a 1-second fade from black at the start and to black at the end of your edit.',
+        tips: ['Audio clips have their own fade in and fade out in the Inspector. Always fade music out at the end.']
+      },
+      {
+        id: 'titles', title: 'Titles and subtitles', minutes: 6, page: 'edit',
+        goal: 'Add clean, readable text and full subtitles.',
+        body: [
+          'Press Ctrl+T (or the Title button) to add a title at the playhead. Type your text in the Inspector, then choose font, size, color, outline, shadow and an optional background box.',
+          'Readable titles follow three rules: high contrast (white on dark, or a background box), short lines, and enough time on screen (read it twice out loud; that is the minimum duration).',
+          { h: 'Subtitles' },
+          { steps: [
+            'Click the Subtitles button on the timeline toolbar, or press Shift+T, to add a subtitle at the playhead. Subtitles go on their own Subtitles track and are styled for easy reading.',
+            'Already have a subtitle file? Choose Import subtitles to load an .srt or .vtt file.',
+            'When you export, Nitvi burns the subtitles into the picture and can also save a separate .srt file next to the video for YouTube.'
+          ] },
+          'Keep subtitles to two lines of about 40 characters each, and never shorter than one second on screen.'
+        ],
+        practice: 'Add a title "My first Nitvi video" with a fade, and three subtitles for the first sentences spoken in your clip.',
+        tips: ['Drag a title directly in the viewer to move it. Hold Alt and scroll over the viewer to resize it.']
+      },
+      {
+        id: 'keyframes', title: 'Keyframes and animation', minutes: 6, page: 'edit',
+        goal: 'Make things move: zooms, slides and fades over time.',
+        body: [
+          'A keyframe stores a value at a moment in time. Nitvi smoothly changes the value between keyframes. Two keyframes are enough for any animation.',
+          { steps: [
+            'Select a clip and move the playhead to where the movement should start.',
+            'In the Inspector, click the small diamond next to Zoom. It turns orange: a keyframe is set.',
+            'Move the playhead later and change the Zoom value. Nitvi adds the second keyframe automatically.',
+            'Play it back: the picture zooms slowly. This is the famous Ken Burns effect for photos.'
+          ] },
+          'You can keyframe Zoom, Position, Rotation, Opacity and Volume. Yellow diamonds on the clip show where keyframes are. Click a diamond in the Inspector while on a keyframe to delete it.',
+          'Subtle is professional: a zoom from 100 to 110 percent over five seconds feels cinematic; 100 to 200 percent in one second feels like an accident.'
+        ],
+        practice: 'Give a photo a slow zoom from 100 to 115 percent over its whole duration.',
+        tips: ['Volume keyframes let you lower music only while someone speaks (this is called ducking).']
+      }
+    ]
+  },
+  {
+    id: 'm3', title: 'Module 3 · Color', lessons: [
+      {
+        id: 'color-basics', title: 'Color correction basics', minutes: 7, page: 'color',
+        goal: 'Fix exposure and white balance so footage looks natural.',
+        body: [
+          'Colorists work in two steps. First correction: make the footage look natural and consistent. Then grading: create a style. Always correct before you grade.',
+          { steps: [
+            'Open the Color page and select a clip from the strip at the bottom.',
+            'Exposure: if the image is too dark or too bright, adjust Exposure. Check the Waveform scope: the brightest parts should sit near the top line without being flattened against it, and the darkest parts near the bottom.',
+            'White balance: white things should look white. If the picture is too orange, lower Temperature; too blue, raise it. If skin looks green or purple, adjust Tint.',
+            'Contrast: raise it a little for punch, lower it for a soft look.',
+            'Saturation: add a small amount if colors look dull. Watch skin tones; they should not turn orange.'
+          ] },
+          'Scopes do not lie, but your eyes get tired. The RGB Parade shows red, green and blue side by side; when something white or gray has three equal columns, the white balance is correct. On the Vectorscope, skin tones of every color should sit on the skin-tone line.'
+        ],
+        practice: 'Correct one clip so that a white wall or shirt has equal red, green and blue columns in the RGB Parade.',
+        tips: ['Press Bypass to compare before and after.', 'Double-click any slider label to reset it.']
+      },
+      {
+        id: 'grading', title: 'Creative grading with wheels and curves', minutes: 8, page: 'color',
+        goal: 'Create a look: warm, cool, cinematic or moody.',
+        body: [
+          'The four color wheels control different brightness ranges. Lift changes the shadows, Gamma the midtones, Gain the highlights and Offset everything at once. Drag the dot toward a color to tint that range; the slider under each wheel makes it brighter or darker.',
+          { h: 'The classic cinematic look (teal and orange)' },
+          { steps: [
+            'Drag the Lift dot a little toward teal (blue-green) to cool the shadows.',
+            'Drag the Gain dot slightly toward orange to warm the highlights and skin.',
+            'Lower the Lift slider a touch for deeper blacks, and add a little Contrast.',
+            'Add a gentle Vignette to pull the eye to the center.'
+          ] },
+          { h: 'Curves' },
+          'Curves give precise control. A gentle S shape (lower the shadows a little, raise the highlights a little) adds contrast in a film-like way. Use the R, G and B tabs to tint only one color channel.',
+          { h: 'LUTs' },
+          'A LUT is a ready-made look stored in a .cube file. Load one with Load .cube LUT and reduce LUT mix if it is too strong.',
+          'Finally, make every shot match. When one clip looks right, press Copy Grade, select the other clips and press Paste Grade. Then fine-tune each one.'
+        ],
+        practice: 'Create a teal-and-orange look on one clip and paste it to two others.',
+        tips: ['Put an Adjustment clip over your whole timeline and grade that clip to apply one look to everything at once.']
+      }
+    ]
+  },
+  {
+    id: 'm4', title: 'Module 4 · Visual effects', lessons: [
+      {
+        id: 'greenscreen', title: 'Green screen keying', minutes: 8, page: 'edit',
+        goal: 'Replace a green background with any picture or video.',
+        body: [
+          'Green screen (chroma key) removes one color and lets the clip underneath show through.',
+          { steps: [
+            'Put the new background on V1 and the green-screen clip on V2 above it.',
+            'Open the Effects tab and drag Chroma Key (Green Screen) onto the V2 clip.',
+            'In the Inspector, click Pick next to Key color and click the green in the viewer.',
+            'Raise Similarity until the green disappears but your subject stays solid.',
+            'Turn on Show matte: white is kept, black is removed. Gray patches on the subject mean holes; lower Similarity or use Matte choke. Turn Show matte off again.',
+            'Raise Edge softness for natural hair edges, and Spill removal to clean green reflections on the subject.',
+            'Lights or stands at the edges? Add a Garbage Mask and shrink it around your subject.'
+          ] },
+          'Lighting is everything. An evenly lit, wrinkle-free green screen with the subject standing a few steps in front of it keys almost by itself.',
+          'To make the composite believable, add a Drop Shadow and match the color of the subject to the background on the Color page.'
+        ],
+        practice: 'Key the green-screen clip and place the subject over a photo of a city.',
+        tips: ['Blue screens work the same way: just pick the blue as the key color.']
+      },
+      {
+        id: 'fusion', title: 'Thinking in nodes with Fusion', minutes: 6, page: 'fusion',
+        goal: 'Build an effect as a chain of nodes.',
+        body: [
+          'The Fusion page shows the selected clip as a node tree: MediaIn (the source), Transform, your effects, ColorCorrector and MediaOut (back to the timeline). Each node changes the picture and passes it on to the next one.',
+          { steps: [
+            'Select a clip and open the Fusion page (Shift+3).',
+            'Press Shift+Space and type "glow", then press Enter to add a Glow node.',
+            'Click the node and adjust its controls in the Node Inspector.',
+            'Double-click a node to bypass it, which is the fastest way to compare with and without the effect.',
+            'Drag nodes to arrange them, drag the background to pan and scroll to zoom.'
+          ] },
+          'Recipe: dreamy look. Add Gaussian Blur (small radius), Glow, and a soft Vignette in the ColorCorrector. Recipe: retro VHS. Add Chromatic Aberration, Retro TV and Film Grain.'
+        ],
+        practice: 'Build the retro VHS recipe and bypass each node one at a time to see what it does.',
+        tips: ['Right-click the node area to search all tools.']
+      },
+      {
+        id: 'tracking', title: 'Motion tracking', minutes: 7, page: 'edit',
+        goal: 'Make text, images or blur follow a moving object.',
+        body: [
+          'The tracker follows a small area of the picture from frame to frame.',
+          { steps: [
+            'Select the clip and put the playhead where the object is clearly visible.',
+            'In the Inspector, open Tracking & Stabilization and click Track an object.',
+            'Drag a box around something with clear detail, such as a face, a logo or a sign. Avoid plain areas like a blue sky.',
+            'Wait while Nitvi tracks to the end of the clip. A blue path in the viewer shows the result.'
+          ] },
+          { h: 'Using the track' },
+          { list: [
+            'Make follow: choose a title or image and click Attach. It now moves with the object, for example a name label that follows a person.',
+            'Blur tracked area or Pixelate: hides a face or a license plate automatically, even while it moves.'
+          ] },
+          'If the tracker loses the object (for example something passes in front of it), track again from the frame after.'
+        ],
+        practice: 'Track a moving object and attach a title to it.',
+        tips: ['A bigger box with strong detail tracks better than a tiny box.']
+      },
+      {
+        id: 'stabilize', title: 'Stabilizing shaky footage', minutes: 4, page: 'edit',
+        goal: 'Turn handheld shots into smooth shots.',
+        body: [
+          'Nitvi analyzes how the camera shook, then moves each frame the opposite way and zooms slightly to hide the edges.',
+          { steps: [
+            'Select the shaky clip and open Tracking & Stabilization in the Inspector.',
+            'Choose Smoothness: around 15 removes small jitters and keeps natural movement; 40 or more looks like a gimbal.',
+            'Click Stabilize clip and wait. The steady version replaces the clip on your timeline; the original stays in the Media Pool.'
+          ] },
+          'Stabilize before you add effects or tracking. If the result zooms in too much, use a lower Smoothness.'
+        ],
+        practice: 'Stabilize a walking shot from your phone with smoothness 30.',
+        tips: ['Ctrl+Z brings the original back on the timeline.']
+      },
+      {
+        id: 'effects-recipes', title: 'Effects recipes', minutes: 5, page: 'edit',
+        goal: 'Use effects to support the story, not distract from it.',
+        body: [
+          'A few ready-to-use recipes:',
+          { list: [
+            'Flashback: Black & White or Sepia, plus Film Grain and a Vignette.',
+            'Dream: Glow (threshold 0.5), Gaussian Blur radius 3, slightly lower contrast.',
+            'Action impact: Camera Shake for 6 frames on the hit, plus a quick Zoom transition.',
+            'Censor: track the face, then Pixelate tracked area.',
+            'Glitch transition: put Digital Glitch on the last 10 frames of one clip and the first 10 of the next.',
+            'Focus on the subject: Garbage Mask (ellipse, inverted) on a blurred copy of the clip above the sharp one.'
+          ] },
+          'Effects should be invisible unless the story asks for them. Ask yourself: what does the viewer feel because of this effect?'
+        ],
+        practice: 'Make a 5-second flashback using the recipe above.',
+        tips: ['Put effects on an Adjustment clip to apply them to everything underneath.']
+      }
+    ]
+  },
+  {
+    id: 'm5', title: 'Module 5 · Sound', lessons: [
+      {
+        id: 'audio-levels', title: 'Getting levels right', minutes: 5, page: 'audio',
+        goal: 'Make voices clear and music balanced.',
+        body: [
+          'Viewers forgive a soft picture, but not bad sound. Good levels are the quickest way to sound professional.',
+          { list: [
+            'Voice and dialogue: the meters should peak around -6 dB.',
+            'Music under a voice: around -20 to -24 dB, so the voice is easy to understand.',
+            'Music with no voice: around -10 dB.',
+            'Never reach 0 dB (the red zone): it distorts. Nitvi adds a safety limiter on export.'
+          ] },
+          'The Audio page has a fader per track. Put voices on A1, music on A2 and sound effects on A3 so you can balance them with three faders. Use Mute (M) and Solo (S) to listen to one track at a time.'
+        ],
+        practice: 'Balance a voice clip and a music clip so the voice is always clearly louder.',
+        tips: ['Double-click a fader to reset it to 0 dB.']
+      },
+      {
+        id: 'voice', title: 'Cleaning up voice recordings', minutes: 5, page: 'edit',
+        goal: 'Make a phone or laptop recording sound like a studio.',
+        body: [
+          { steps: [
+            'Select the audio clip and open Audio Effects in the Inspector.',
+            'Choose the Voice Enhance or Podcast preset as a starting point.',
+            'Low cut removes rumble from wind, traffic and air conditioning (80 to 100 Hz for voices).',
+            'Noise reduction removes steady hiss and hum. Too much makes the voice sound underwater, so stay below 60 percent.',
+            'Compressor makes quiet and loud words more even.',
+            'Click Normalize so the loudest moment reaches -1 dB.'
+          ] },
+          'EQ shapes the tone: a little more EQ high (3 to 6 kHz) adds clarity; less EQ low removes boominess.',
+          'Note: noise reduction is applied when you export, so the preview plays without it.'
+        ],
+        practice: 'Record yourself on your phone in a normal room and clean it up with the steps above.',
+        tips: ['Reverb is great for music or special moments, but keep spoken voices dry.']
+      },
+      {
+        id: 'music', title: 'Music and fades', minutes: 4, page: 'edit',
+        goal: 'Fit music to your video and end it cleanly.',
+        body: [
+          'Place music on its own track. Trim it so it ends on a musical phrase, not in the middle of a note. Then add a 2 to 4 second fade out.',
+          'To lower music while someone speaks, keyframe its volume: set a keyframe before the speech at the normal level, one just after the speech starts at 15 dB lower, and the reverse when the speech ends.',
+          'Speed changes on audio keep the pitch natural, so a 105 percent music speed-up to fit your video will not sound like chipmunks.'
+        ],
+        practice: 'Add music under a 30-second edit, duck it under speech, and fade it out at the end.',
+        tips: ['Cut music on the beat for invisible edits.']
+      }
+    ]
+  },
+  {
+    id: 'm6', title: 'Module 6 · Finishing', lessons: [
+      {
+        id: 'deliver', title: 'Exporting for every platform', minutes: 5, page: 'deliver',
+        goal: 'Choose the right export settings every time.',
+        body: [
+          'Open the Deliver page (Ctrl+E) and pick a preset. Each preset has the right size and format for its platform.',
+          { list: [
+            'YouTube 1080p, 4K or 8K: highest quality for YouTube. 8K uses H.265 for smaller files.',
+            'TikTok and Instagram: 1080 pixels wide; use a vertical or square project.',
+            'H.264 Master: a high-quality copy to keep.',
+            'ProRes 422 HQ: for sending to another editor or colorist.',
+            'Audio only: MP3 or WAV of your soundtrack.'
+          ] },
+          'Encoder: the GPU option uses your graphics card (for example Intel Quick Sync) and is fast. The CPU option takes longer but makes slightly smaller files.',
+          'Range: choose In to Out marks to export only part of the timeline. This is handy for sending a quick preview.',
+          'If your timeline has subtitles, Nitvi also saves a matching .srt file. Upload it to YouTube as captions.'
+        ],
+        practice: 'Export the same 10 seconds as YouTube 1080p and as TikTok, and compare the files.',
+        tips: ['For quick drafts, export at a smaller resolution; your project stays 8K.']
+      },
+      {
+        id: 'workflow', title: 'A professional workflow', minutes: 6, page: 'edit',
+        goal: 'Put everything together from start to finish.',
+        body: [
+          'Professionals follow the same order on every project. It saves time because each step builds on the last.',
+          { steps: [
+            'Organize: import everything, watch it all, and drop markers on the best moments.',
+            'Rough cut: put the story in order, too long at first.',
+            'Fine cut: tighten the pacing, add J-cuts and L-cuts, and cut to the music.',
+            'Effects and titles: stabilize, key, track, add titles and subtitles.',
+            'Color: correct every shot, then apply one look.',
+            'Sound: clean up voices, balance levels, fade music.',
+            'Review: watch it once full screen as a viewer would, and fix what bothers you.',
+            'Deliver: export and keep a master copy.'
+          ] },
+          'Save often (Ctrl+S). Nitvi also autosaves a recovery copy every 30 seconds.',
+          { h: 'Final project' },
+          'Make a 60-second video about your day: at least 12 shots, music cut on the beat, one title, three subtitles, a color look, clean voice audio and a fade to black. Export it for YouTube and as a TikTok version. When you can do this comfortably, you are editing like a professional.'
+        ],
+        practice: 'Complete the final project.',
+        tips: ['Take a break before the final review. Fresh eyes catch more.']
+      }
+    ]
+  }
+];
+
+export const ALL_LESSONS = MODULES.flatMap((m) => m.lessons.map((l) => ({ ...l, module: m.title })));

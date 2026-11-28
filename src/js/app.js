@@ -14,6 +14,9 @@ import { openGuide, closeGuide, guideOpen } from './guide.js';
 import { initFx } from './fx.js';
 import { drawTrack } from './tracker.js';
 import { initFusion } from './fusion.js';
+import { subtitleMenu, addSubtitleAtPlayhead, importSubs, exportSubs } from './subtitles.js';
+import { openCourse, closeCourse, courseOpen } from './course.js';
+import { initEasy } from './easy.js';
 import { currentUser, avatarEl, showProfilePicker, onUserChange, setUser } from './users.js';
 
 function renderUserChip() {
@@ -219,8 +222,10 @@ function hideSource() {
 // ---------- pages ----------
 function setPage(p) {
   if (isRendering() && p !== 'deliver') { toast('Please wait for the render to finish'); return; }
+  if (document.body.classList.contains('easy') && ['fusion', 'color', 'audio'].includes(p)) { toast('That page is part of Pro mode. Switch with the Pro/Easy button at the top.'); return; }
   store.ui.page = p;
-  document.body.className = 'page-' + p + (store.ui.tool === 'blade' ? ' tool-blade' : '');
+  const keep = ['easy', 'at-home'].filter((k) => document.body.classList.contains(k));
+  document.body.className = ['page-' + p, store.ui.tool === 'blade' ? 'tool-blade' : '', ...keep].filter(Boolean).join(' ');
   $$('#pagebar button').forEach((b) => b.classList.toggle('active', b.dataset.page === p));
   if (p === 'media') { const m = store.media(store.ui.selectedMedia); if (m) showSource(m); } else hideSource();
   store.emit('page', p);
@@ -459,6 +464,9 @@ const cmds = {
   'page:media': () => setPage('media'),
   'page:edit': () => setPage('edit'),
   'page:fusion': () => setPage('fusion'),
+  addSubtitle: addSubtitleAtPlayhead,
+  importSubs: () => importSubs(),
+  exportSubs: () => exportSubs(),
   'page:color': () => setPage('color'),
   'page:audio': () => setPage('audio'),
   'page:deliver': () => setPage('deliver')
@@ -466,7 +474,7 @@ const cmds = {
 // commands that need an open project
 const NEEDS_PROJECT = new Set(['save', 'saveAs', 'settings', 'deliver', 'undo', 'redo', 'split', 'rippleDelete', 'toggleLink', 'addVideoTrack',
   'addAudioTrack', 'addTitle', 'addSolid', 'addAdjustment', 'marker', 'copy', 'cut', 'paste', 'selectAll', 'page:media', 'page:edit',
-  'page:color', 'page:audio', 'page:deliver', 'page:fusion']);
+  'page:color', 'page:audio', 'page:deliver', 'page:fusion', 'addSubtitle', 'importSubs', 'exportSubs']);
 const run = (c) => {
   if (!cmds[c]) return;
   if ((homeOpen() || !projectOpen) && NEEDS_PROJECT.has(c)) {
@@ -485,7 +493,9 @@ function setTool(t) {
 
 function onKey(e) {
   if (e.key === 'F1') { e.preventDefault(); guideOpen() ? closeGuide() : openGuide(); return; }
+  if (e.key === 'F2') { e.preventDefault(); courseOpen() ? closeCourse() : openCourse(null, { setPage }); return; }
   if (guideOpen()) { if (e.key === 'Escape') closeGuide(); return; }
+  if (courseOpen()) { if (e.key === 'Escape') closeCourse(); return; }
   if (homeOpen()) return;
   if (isTyping() || document.querySelector('.modal-back')) return;
   const ctrl = e.ctrlKey || e.metaKey;
@@ -518,6 +528,7 @@ function onKey(e) {
       break;
     case 'Escape': store.ui.selection.clear(); store.emit('selection'); renderTimeline(); break;
     case 'm': case 'M': run('marker'); break;
+    case 'T': if (e.shiftKey) run('addSubtitle'); break;
     case 'n': case 'N': toggleSnap(); break;
     case 'd': case 'D': if (store.ui.selection.size) { store.selectedClips().forEach((c) => (c.enabled = c.enabled === false)); store.commit('enable'); engine.needsRender = true; } break;
     case 'i': case 'I': store.project.inPoint = store.ui.playhead; store.commit('in'); break;
@@ -584,6 +595,11 @@ function boot() {
   initViewerDrag();
   initFx();
   initFusion();
+  window.__nitviImport = importFiles;
+  window.__nitviPage = () => store.ui.page;
+  window.__openCourse = (id) => openCourse(id, { setPage });
+  initEasy({ setPage });
+  bind('#btnCourse', () => openCourse(null, { setPage }));
   bind('#btnHome', goHome);
   bind('#btnGuide', () => openGuide());
 
@@ -613,6 +629,7 @@ function boot() {
   bind('#btnRipple', () => run('rippleDelete'));
   bind('#btnLink', () => run('toggleLink'));
   bind('#btnMarker', () => run('marker'));
+  $('#btnSubs').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); subtitleMenu(r.left, r.bottom + 4); });
   bind('#btnSnap', toggleSnap);
   bind('#btnRippleMode', (e) => { store.ui.ripple = !store.ui.ripple; e.currentTarget.classList.toggle('active', store.ui.ripple); toast('Ripple editing ' + (store.ui.ripple ? 'on' : 'off')); });
   bind('#btnAddV', () => run('addVideoTrack'));

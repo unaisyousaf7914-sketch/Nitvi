@@ -1,4 +1,4 @@
-﻿// FFmpeg helpers: probing, proxy generation and export encoding.
+// FFmpeg helpers: probing, proxy generation and export encoding.
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -138,6 +138,40 @@ async function stabilize(info, outDir, smoothing, onProgress) {
 }
 function cancelStabilize() { if (stabProc) try { stabProc.kill('SIGKILL'); } catch (e) {} }
 
+// ---------- GPU encoder detection ----------
+// Tries each hardware encoder with a tiny test encode; result is cached for the session.
+let encoderCache = null;
+async function detectEncoders() {
+  if (encoderCache) return encoderCache;
+  const candidates = [
+    ['nvenc', 'h264_nvenc', 'hevc_nvenc', 'NVIDIA NVENC'],
+    ['qsv', 'h264_qsv', 'hevc_qsv', 'Intel Quick Sync'],
+    ['amf', 'h264_amf', 'hevc_amf', 'AMD AMF'],
+    ['vt', 'h264_videotoolbox', 'hevc_videotoolbox', 'Apple VideoToolbox']
+  ];
+  const ok = async (enc) => (await run(['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=s=1280x720:d=0.2', '-pix_fmt', 'yuv420p', '-c:v', enc, '-f', 'null', '-'])).code === 0;
+  const found = [];
+  for (const [id, h264, hevc, label] of candidates) {
+    if (process.platform !== 'darwin' && id === 'vt') continue;
+    if (process.platform === 'darwin' && id !== 'vt') continue;
+    if (await ok(h264)) found.push({ id, h264, hevc: (await ok(hevc)) ? hevc : null, label });
+  }
+  encoderCache = found;
+  return found;
+}
+
+// video codec arguments for hardware encoders (quality ~ crf-like scale)
+function hwArgs(enc, codec, q) {
+  const name = codec === 'hevc' ? enc.hevc : enc.h264;
+  switch (enc.id) {
+    case 'nvenc': return ['-c:v', name, '-preset', 'p5', '-rc', 'vbr', '-cq', String(q), '-b:v', '0', '-pix_fmt', 'yuv420p'];
+    case 'qsv': return ['-c:v', name, '-preset', 'medium', '-global_quality', String(q), '-look_ahead', '0', '-pix_fmt', 'nv12'];
+    case 'amf': return ['-c:v', name, '-quality', 'balanced', '-rc', 'cqp', '-qp_i', String(q), '-qp_p', String(q + 2), '-pix_fmt', 'nv12'];
+    case 'vt': return ['-c:v', name, '-q:v', String(Math.max(30, 100 - q * 2)), '-pix_fmt', 'yuv420p'];
+    default: return null;
+  }
+}
+
 // ---------- Export ----------
 class ExportJob {
   constructor(opts, onProgress) {
@@ -151,7 +185,8 @@ class ExportJob {
     const o = this.opts;
     const args = ['-hide_banner', '-y'];
     const video = !o.audioOnly;
-    if (video) args.push('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${o.width}x${o.height}`, '-r', String(o.fps), '-i', 'pipe:0');
+    const yuv = o.pixfmt === 'yuv420p';
+    if (video) args.push('-f', 'rawvideo', '-pix_fmt', yuv ? 'yuv420p' : 'rgba', ...(yuv ? ['-color_range', 'tv', '-colorspace', 'bt709'] : []), '-s', `${o.width}x${o.height}`, '-r', String(o.fps), '-i', 'pipe:0');
     const useAudio = o.format !== 'gif';
     const filters = [];
     const labels = [];
@@ -208,19 +243,25 @@ class ExportJob {
     if (hasAudio) args.push('-map', '[aout]');
 
     if (fmt === 'gif') {
-      args.push('-vf', 'vflip,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer', '-loop', '0');
+      args.push('-vf', (yuv ? '' : 'vflip,') + 'split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer', '-loop', '0');
     } else if (fmt === 'mp3') {
       args.push('-c:a', 'libmp3lame', '-b:a', '320k');
     } else if (fmt === 'wav') {
       args.push('-c:a', 'pcm_s24le');
     } else {
-      args.push('-vf', 'vflip');
+      if (!yuv) args.push('-vf', 'vflip');
       if (fmt === 'webm') {
         args.push('-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(o.crf + 12), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4', '-pix_fmt', 'yuv420p');
         if (hasAudio) args.push('-c:a', 'libopus', '-b:a', '192k');
       } else if (fmt === 'mov-prores') {
         args.push('-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le', '-vendor', 'apl0');
         if (hasAudio) args.push('-c:a', 'pcm_s16le');
+      } else if ((fmt === 'mp4-h264' || fmt === 'mp4-h265') && o.hw && (fmt === 'mp4-h264' || o.hw.hevc)) {
+        // GPU encoder
+        args.push(...hwArgs(o.hw, fmt === 'mp4-h265' ? 'hevc' : 'h264', o.crf + (fmt === 'mp4-h265' ? 4 : 2)));
+        if (fmt === 'mp4-h265') args.push('-tag:v', 'hvc1');
+        if (hasAudio) args.push('-c:a', 'aac', '-b:a', '320k');
+        args.push('-movflags', '+faststart');
       } else if (fmt === 'mp4-h265') {
         args.push('-c:v', 'libx265', '-preset', o.preset, '-crf', String(o.crf + 4), '-pix_fmt', 'yuv420p', '-tag:v', 'hvc1');
         if (hasAudio) args.push('-c:a', 'aac', '-b:a', '320k');
@@ -232,6 +273,8 @@ class ExportJob {
       }
     }
     if (video && !hasAudio) args.push('-an');
+    // label the picture as standard HD color (BT.709, TV range) so every player shows the right colors
+    if (video && fmt !== 'gif' && fmt !== 'mov-prores') args.push('-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv');
     args.push('-t', o.duration.toFixed(4), o.output);
 
     this.proc = spawn(ffmpegPath, args, { windowsHide: true });
@@ -273,4 +316,4 @@ async function grabFrame(file, t, out) {
   return code === 0 ? out : null;
 }
 
-module.exports = { probe, needsProxy, makeProxy, ExportJob, grabFrame, ffmpegPath, stabilize, cancelStabilize };
+module.exports = { probe, needsProxy, makeProxy, ExportJob, grabFrame, ffmpegPath, stabilize, cancelStabilize, detectEncoders };

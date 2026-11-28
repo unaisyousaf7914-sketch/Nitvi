@@ -714,3 +714,56 @@ body.page-fusion #viewerPanel, body.page-fusion #fusionPanel, body.page-fusion #
 .b-tiktok { background: #000; }
 .b-instagram { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
 
+
+/* ---------- Course ---------- */
+#course { position: fixed; inset: 0; z-index: 95; display: none; grid-template-columns: 300px 1fr; background: #110e16; animation: fadeIn .2s ease-out; }
+.co-nav { padding: 18px 12px; border-right: 1px solid var(--line); overflow: auto; background: #0e0b12; display: flex; flex-direction: column; gap: 2px; }
+.co-brand { padding: 4px 8px 14px; display: flex; flex-direction: column; gap: 6px; }
+.co-brand b { font-size: 16px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.co-mod { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent-2); margin: 12px 8px 4px; }
+.co-nav button { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; text-align: left; background: transparent; border: 1px solid transparent; padding: 6px 8px; color: var(--muted); font-size: 12.5px; }
+.co-nav button:hover { color: var(--text); background: #1a1520; }
+.co-nav button.active { background: var(--grad-soft); border-color: rgba(255, 61, 107, .45); color: #fff; }
+.co-nav button.done .co-check { background: #2fbf71; color: #fff; border-color: #2fbf71; }
+.co-nav button small { color: var(--muted); font-size: 10px; }
+.co-check { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #4a3d5c; display: grid; place-items: center; font-size: 10px; font-style: normal; }
+.co-main { overflow: auto; display: flex; flex-direction: column; }
+.co-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 10px 60px 10px 40px; background: rgba(17, 14, 22, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.co-bar button { display: inline-flex; align-items: center; gap: 6px; }
+.co-body { max-width: 860px; }
+.co-kicker { font-size: 11px; color: var(--accent-2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.co-goal { background: #1d1826; border-left: 3px solid var(--n-gold); padding: 8px 12px; border-radius: 6px; margin: 6px 0 14px; }
+.co-box { border-radius: 10px; padding: 10px 14px; margin: 16px 0; }
+.co-box > b { display: block; margin-bottom: 2px; }
+.co-box.practice { background: rgba(47, 191, 113, .1); border: 1px solid rgba(47, 191, 113, .35); }
+.co-box.practice > b { color: #5fdc98; }
+.co-box.tips { background: rgba(123, 47, 247, .1); border: 1px solid rgba(123, 47, 247, .35); }
+.co-box.tips > b { color: #b99bff; }
+.co-body [data-read] { border-radius: 6px; transition: background .2s, box-shadow .2s; cursor: default; }
+.co-body .co-say { background: rgba(255, 210, 122, .14); box-shadow: 0 0 0 6px rgba(255, 210, 122, .14); }
+
+/* ---------- Easy mode ---------- */
+body.easy [data-adv], body.easy .adv { display: none !important; }
+body.easy #pagebar button[data-page="fusion"], body.easy #pagebar button[data-page="color"], body.easy #pagebar button[data-page="audio"] { display: none; }
+#easyBar { display: none; }
+body.easy #easyBar { display: flex; }
+.easy-act { background: var(--grad-soft); border-color: rgba(255, 61, 107, .45); font-weight: 600; }
+body.easy .timeline-toolbar { background: linear-gradient(180deg, #2a1f33, #1f1828); }
+#btnEasy.active { background: linear-gradient(135deg, #2fbf71, #1f8f7a); border-color: #2fbf71; color: #fff; }
+
+/* ---------- Quick looks ---------- */
+.look-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 6px; }
+.look-btn { font-size: 10.5px; padding: 8px 2px; border-radius: 6px; color: #fff; text-shadow: 0 1px 2px #000; }
+.look-natural { background: linear-gradient(135deg, #6b7a8f, #9aa7b5); }
+.look-warm { background: linear-gradient(135deg, #e07b39, #f2c46d); }
+.look-cool { background: linear-gradient(135deg, #2f6fb5, #7fc4e8); }
+.look-cinematic { background: linear-gradient(135deg, #0f5c63, #e08a4a); }
+.look-vivid { background: linear-gradient(135deg, #ff3d6b, #ffb13d); }
+.look-moody { background: linear-gradient(135deg, #1b1f2e, #4a3d5c); }
+.look-vintage { background: linear-gradient(135deg, #8b6b4a, #d8c39a); }
+.look-blackwhite { background: linear-gradient(135deg, #111, #ddd); }
+
+
+/* course title: plain text so the read-aloud highlight never hides it */
+.co-body h2 { background: none !important; -webkit-text-fill-color: #fff; color: #fff; }
+

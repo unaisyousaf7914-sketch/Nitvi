@@ -3,6 +3,7 @@ import { $, el, toast, contextMenu } from './util.js';
 import { ICON } from './icons.js';
 import { openGuide } from './guide.js';
 import { BRAND } from './brands.js';
+import { courseProgress, courseLessonCount } from './course.js';
 import { currentUser, avatarEl, changePicture, showProfilePicker } from './users.js';
 
 const api = window.nitvi;
@@ -67,6 +68,7 @@ export async function showHome(h) {
   side.append(
     btn('plus', 'New Project', () => $('#homeName').focus(), 'primary'),
     btn('folder', 'Open Project…', () => handlers.open()),
+    btn('grad', `Course · ${courseProgress()}/${courseLessonCount} lessons`, () => window.__openCourse && window.__openCourse()),
     btn('book', 'Guide', () => openGuide('start')),
     el('div', { class: 'home-spacer' }),
     el('div', { class: 'profile-card' }, avatarEl(currentUser(), 'big-av'),

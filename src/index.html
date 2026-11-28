@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -24,6 +24,8 @@
     <div class="top-right">
       <span id="projectInfo"></span>
       <div class="user-chip" id="userChip" title="Switch user"></div>
+      <button id="btnEasy" class="toggle" title="Switch between Easy mode (simple) and Pro mode (all tools)" data-icon="easy" data-label="Pro mode"></button>
+      <button id="btnCourse" title="Nitvi Course: lessons from beginner to pro, read aloud (F2)" data-icon="grad" data-label="Course"></button>
       <button id="btnGuide" title="Open the guide (F1)" data-icon="book" data-label="Guide"></button>
       <button id="btnSettings" title="Project settings" data-icon="settings" data-label="Settings"></button>
     </div>
@@ -39,7 +41,7 @@
         </div>
         <div class="panel-tools">
           <input id="mediaSearch" type="search" placeholder="Search" />
-          <button id="btnImportFolder" title="Import a whole folder" data-icon="folder"></button>
+          <button id="btnImportFolder" data-adv="1" title="Import a whole folder" data-icon="folder"></button>
           <button id="btnImport" class="primary" title="Import media (Ctrl+I)" data-icon="import" data-label="Import"></button>
         </div>
       </div>
@@ -49,8 +51,8 @@
       <div id="fxLibrary" class="fx-library"></div>
       <div class="panel-foot">
         <button id="btnAddTitle" title="Add a text title at the playhead (Ctrl+T)" data-icon="title" data-label="Title"></button>
-        <button id="btnAddSolid" title="Add a solid color clip" data-icon="solid" data-label="Solid"></button>
-        <button id="btnAddAdj" title="Add an adjustment clip that grades everything below it" data-icon="adjust" data-label="Adjustment"></button>
+        <button id="btnAddSolid" data-adv="1" title="Add a solid color clip" data-icon="solid" data-label="Solid"></button>
+        <button id="btnAddAdj" data-adv="1" title="Add an adjustment clip that grades everything below it" data-icon="adjust" data-label="Adjustment"></button>
         <input id="thumbSize" type="range" min="56" max="180" value="68" title="Thumbnail size (zoom)" />
       </div>
     </section>
@@ -162,17 +164,19 @@
         <div class="tool-group">
           <button id="btnSplit" title="Split at playhead (Ctrl+B)" data-icon="split" data-label="Split"></button>
           <button id="btnDelete" title="Delete selected (Delete)" data-icon="trash" data-label="Delete"></button>
-          <button id="btnRipple" title="Ripple delete (Shift+Delete)" data-icon="ripple" data-label="Ripple Delete"></button>
-          <button id="btnLink" title="Link/unlink selected clips (Ctrl+L)" data-icon="link" data-label="Link"></button>
+          <button id="btnRipple" data-adv="1" title="Ripple delete (Shift+Delete)" data-icon="ripple" data-label="Ripple Delete"></button>
+          <button id="btnLink" data-adv="1" title="Link/unlink selected clips (Ctrl+L)" data-icon="link" data-label="Link"></button>
+          <button id="btnSubs" title="Subtitles: add, import or export (.srt)" data-icon="cc" data-label="Subtitles"></button>
           <button id="btnMarker" title="Add marker (M)" data-icon="marker" data-label="Marker"></button>
         </div>
         <div class="tool-group">
           <button id="btnSnap" class="toggle active" title="Snapping (N)" data-icon="snap" data-label="Snap"></button>
-          <button id="btnRippleMode" class="toggle" title="Ripple editing: trimming shifts later clips" data-icon="rippleMode" data-label="Ripple"></button>
+          <button id="btnRippleMode" data-adv="1" class="toggle" title="Ripple editing: trimming shifts later clips" data-icon="rippleMode" data-label="Ripple"></button>
         </div>
+        <div class="tool-group" id="easyBar"></div>
         <div class="tool-group right">
-          <button id="btnAddV" title="Add video track" data-icon="plus" data-label="V"></button>
-          <button id="btnAddA" title="Add audio track" data-icon="plus" data-label="A"></button>
+          <button id="btnAddV" data-adv="1" title="Add video track" data-icon="plus" data-label="V"></button>
+          <button id="btnAddA" data-adv="1" title="Add audio track" data-icon="plus" data-label="A"></button>
           <span class="muted">Zoom</span>
           <input id="zoomSlider" type="range" min="5" max="400" value="60" />
           <button id="btnZoomFit" title="Zoom to fit (Shift+Z)" data-icon="fit" data-label="Fit"></button>
@@ -210,6 +214,7 @@
   <div id="profiles"></div>
   <div id="home"></div>
   <div id="guide"></div>
+  <div id="course"></div>
   <div id="toast"></div>
   <div id="modalRoot"></div>
   <div id="ctxMenu" class="ctx-menu"></div>

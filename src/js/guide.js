@@ -198,7 +198,7 @@ ${[
     ['A / B', 'Select tool / Blade tool'], ['Ctrl+B', 'Split at playhead'], ['Delete', 'Delete selected'], ['Shift+Delete', 'Ripple delete'],
     ['Ctrl+C / X / V', 'Copy / cut / paste clips'], ['Ctrl+A', 'Select all clips'], ['Ctrl+L', 'Link / unlink'], ['D', 'Enable / disable clip'],
     ['M', 'Add marker'], ['N', 'Snapping on/off'], ['+ / -', 'Zoom timeline'], ['Shift+Z', 'Zoom to fit'], ['Esc', 'Deselect'],
-    ['Ctrl+T', 'Add title'], ['Ctrl+I', 'Import media'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'], ['Ctrl+S', 'Save'], ['Ctrl+E', 'Deliver page'],
+    ['Ctrl+T', 'Add title'], ['Shift+T', 'Add subtitle at playhead'], ['F1 / F2', 'Guide / Course'], ['Ctrl+I', 'Import media'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'], ['Ctrl+S', 'Save'], ['Ctrl+E', 'Deliver page'],
     ['Shift+1 … 6', 'Media / Edit / Fusion / Color / Audio / Deliver']
   ].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}
 </table>
