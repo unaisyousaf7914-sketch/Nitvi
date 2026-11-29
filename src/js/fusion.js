@@ -7,7 +7,7 @@ import { slider, selectField, section } from './inspector.js';
 
 const CAT_COLOR = {
   'Blur & Sharpen': '#5b8cff', Light: '#ffb13d', Keying: '#2fbf71', Stylize: '#c05bff', 'Film Look': '#b0895b',
-  Lens: '#3fc8d8', Transform: '#ff7a3d', Color: '#ff3d6b', io: '#8a8f9e', grade: '#ff3d6b', xf: '#ff7a3d'
+  Lens: '#3fc8d8', Transform: '#ff7a3d', Color: '#ff3d6b', Compositing: '#ffd27a', io: '#8a8f9e', grade: '#ff3d6b', xf: '#ff7a3d'
 };
 
 let view = { x: 0, y: 0, z: 1 };
@@ -26,7 +26,7 @@ function nodesFor(c) {
   if (c.kind !== 'adjustment') nodes.push({ id: 'xf', label: 'Transform', sub: 'Position · Zoom · Angle', cat: 'xf', fixed: true });
   (c.fx || []).forEach((f) => {
     const d = VIDEO_FX[f.type];
-    if (d) nodes.push({ id: f.id, label: d.name, sub: d.cat, cat: d.cat, fx: f });
+    if (d) nodes.push({ id: f.id, label: f.type === 'merge' ? 'Merge' : d.name, sub: f.type === 'merge' ? (f.params.mode === 'under' ? 'Background input' : 'Foreground input') : d.cat, cat: d.cat, fx: f });
   });
   nodes.push({ id: 'cc', label: 'ColorCorrector', sub: 'Grade', cat: 'grade', fixed: true });
   nodes.push({ id: 'out', label: 'MediaOut', sub: 'To timeline', cat: 'io', fixed: true });
@@ -55,6 +55,16 @@ function render() {
   svg.setAttribute('width', '6000'); svg.setAttribute('height', '3000');
   world.appendChild(svg);
   const W = 150, H = 54;
+  // second inputs of Merge nodes
+  const extras = [];
+  for (const nd of nodes) {
+    if (!nd.fx || nd.fx.type !== 'merge') continue;
+    const id = nd.id + '_in';
+    const mp = c.nodePos[nd.id];
+    if (!c.nodePos[id]) c.nodePos[id] = { x: mp.x, y: mp.y + 120 };
+    const m = store.media(nd.fx.params.media);
+    extras.push({ id, label: 'MediaIn 2', sub: m ? m.name : 'Choose an input…', cat: 'io', fixed: true, inputOf: nd });
+  }
   for (let i = 0; i < nodes.length - 1; i++) {
     const a = c.nodePos[nodes[i].id], b = c.nodePos[nodes[i + 1].id];
     const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
@@ -65,7 +75,14 @@ function render() {
     p.setAttribute('class', 'fu-wire' + (off ? ' off' : ''));
     svg.appendChild(p);
   }
-  for (const n of nodes) {
+  for (const x of extras) {
+    const a = c.nodePos[x.id], b = c.nodePos[x.inputOf.id];
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', `M${a.x + W / 2},${a.y} C${a.x + W / 2},${a.y - 40} ${b.x + W / 2},${b.y + H + 40} ${b.x + W / 2},${b.y + H}`);
+    p.setAttribute('class', 'fu-wire merge');
+    svg.appendChild(p);
+  }
+  for (const n of [...nodes, ...extras]) {
     const pos = c.nodePos[n.id];
     const off = n.fx && n.fx.enabled === false;
     const node = el('div', {
@@ -93,7 +110,8 @@ function render() {
     node.addEventListener('dblclick', () => { if (n.fx) { n.fx.enabled = n.fx.enabled === false; engine.needsRender = true; store.commit('bypass node'); render(); } });
     world.appendChild(node);
   }
-  renderInspector(c, nodes.find((n) => n.id === selected) || nodes[0]);
+  const selN = nodes.find((n) => n.id === selected) || extras.find((x) => x.id === selected);
+  renderInspector(c, selN && selN.inputOf ? selN.inputOf : selN || nodes[0]);
 }
 
 function renderInspector(c, n) {
@@ -140,6 +158,8 @@ function renderInspector(c, n) {
         ci.addEventListener('input', () => { fx.params[k] = ci.value; engine.needsRender = true; });
         ci.addEventListener('change', () => commit('node param'));
         rows.push(el('div', { class: 'field wide' }, el('label', {}, p.label), ci));
+      } else if (p.type === 'media') {
+        rows.push(selectField(p.label, [['', 'Choose from Media Pool…'], ...store.project.media.filter((m) => m.type !== 'audio').map((m) => [m.id, m.name])], () => fx.params[k], (v) => { fx.params[k] = v; render(); }));
       } else if (p.type === 'select') rows.push(selectField(p.label, p.options, () => fx.params[k], (v) => (fx.params[k] = v)));
       else if (p.type === 'bool') {
         const b = el('input', { type: 'checkbox' });
@@ -217,7 +237,7 @@ export function initFusion() {
   const canvas = $('#fusionCanvas');
   // toolbar
   const bar = $('#fusionTools');
-  const quick = [['blur', 'Blur'], ['glow', 'Glow'], ['chromakey', 'Keyer'], ['mask', 'Mask'], ['shadow', 'Shadow'], ['motionblur', 'Motion Blur'], ['tint', 'Tint'], ['glitch', 'Glitch'], ['shake', 'Shake']];
+  const quick = [['merge', 'Merge'], ['blur', 'Blur'], ['glow', 'Glow'], ['chromakey', 'Keyer'], ['mask', 'Mask'], ['shadow', 'Shadow'], ['motionblur', 'Motion Blur'], ['tint', 'Tint'], ['glitch', 'Glitch'], ['shake', 'Shake']];
   for (const [t, label] of quick) bar.appendChild(el('button', { class: 'fu-tool', style: { '--nc': CAT_COLOR[VIDEO_FX[t].cat] }, title: VIDEO_FX[t].desc, onclick: () => addTool(t) }, label));
   bar.appendChild(el('button', { class: 'fu-tool all', title: 'All tools (Shift+Space)', onclick: toolSearch }, 'All tools…'));
   bar.appendChild(el('span', { style: { flex: 1 } }));

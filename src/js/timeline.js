@@ -211,7 +211,7 @@ function clipEl(c) {
     style: { left: c.start * pps + 'px', width: w + 'px' }
   });
   const sp = c.props.speed || 1;
-  const label = (c.linkId ? '\u{1F517} ' : '') + (c.kind === 'title' ? 'T  ' + (c.title.text.split('\n')[0] || 'Title') : c.kind === 'compound' ? '⧉ ' + c.name : c.name) + (sp !== 1 ? `  (${Math.round(sp * 100)}%)` : '');
+  const label = (c.linkId ? '\u{1F517} ' : '') + (c.kind === 'title' ? 'T  ' + (c.title.text.split('\n')[0] || 'Title') : c.kind === 'compound' ? '⧉ ' + c.name : c.kind === 'particles' ? '✦ ' + c.name : c.name) + (sp !== 1 ? `  (${Math.round(sp * 100)}%)` : '');
   e.appendChild(el('div', { class: 'cname' }, label));
   if ((c.kind === 'video' || c.kind === 'image') && media && (media._sprite || media._thumb)) {
     const strip = el('div', { class: 'filmstrip' });

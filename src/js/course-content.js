@@ -386,6 +386,54 @@ export const MODULES = [
         tips: ['Ctrl+Z brings the original back on the timeline.']
       },
       {
+        id: 'masks', title: 'Drawn masks and rotoscoping', minutes: 7, page: 'edit',
+        goal: 'Isolate any shape, even a moving one.',
+        body: [
+          'A mask decides which part of a clip is visible. Unlike the Garbage Mask (a rectangle or ellipse), a drawn mask can be any shape and can change over time. Animating a mask frame by frame to follow a moving object is called rotoscoping.',
+          { steps: [
+            'Select the clip, open Masks (rotoscoping) in the Inspector and click + Draw mask.',
+            'Click around the object in the viewer to place points. Click the first point (or press Enter) to close the shape.',
+            'Choose Keep inside or Cut out, and raise Feather for a soft edge.',
+            'Move the playhead to where the object has moved, click Edit shape and drag the points to the new position. A shape keyframe is added automatically.',
+            'Repeat every few frames. Nitvi smoothly animates the shape between keyframes.'
+          ] },
+          'Double-click a mask edge while editing to add a point. Use several masks together: Keep inside for the subject, Cut out for a hole.',
+          'Classic uses: color only a person (duplicate the clip, mask the person on the top copy and grade it differently), hide an object, or create a spotlight.'
+        ],
+        practice: 'Mask a moving person over 3 seconds with keyframes every half second.',
+        tips: ['Fewer points animate more smoothly than many. Start with 6 to 10.']
+      },
+      {
+        id: 'planar', title: 'Planar tracking and screen replacement', minutes: 6, page: 'edit',
+        goal: 'Put your own picture onto a moving screen, sign or wall.',
+        body: [
+          'A planar tracker follows a flat surface (a phone screen, a TV, a poster, a wall), including its perspective, as the camera moves.',
+          { steps: [
+            'Put the playhead on a frame where the whole surface is visible and select the clip.',
+            'In Tracking & Stabilization, click Track a surface and click its 4 corners in order: top-left, top-right, bottom-right, bottom-left.',
+            'Nitvi tracks points inside the surface and works out its perspective on every frame. A purple outline shows the result.',
+            'Put the picture or video you want to show on a higher track, then choose it under Pin onto it and click Pin. It now sits exactly on the surface, in perspective.'
+          ] },
+          'Surfaces with visible detail (text, a picture, a pattern) track best. A plain black screen is hard to track; track the frame around it instead.'
+        ],
+        practice: 'Film a poster while walking past it and replace it with your own photo.',
+        tips: ['Add Film Grain and a slight Blur to the pinned image so it blends into the footage.']
+      },
+      {
+        id: 'generators', title: 'Particles, 3D text and Merge', minutes: 5, page: 'fusion',
+        goal: 'Add motion-graphics polish.',
+        body: [
+          { h: 'Particles' },
+          'Click Particles under the Media Pool and choose Snow, Rain, Sparks, Confetti, Dust, Bokeh or Fireflies. It appears as a clip on the top track. In the Inspector you can change the amount, size, speed, wind, colors and variation. Particles always look identical on every playback and export.',
+          { h: '3D text' },
+          'Select a title, open 3D text in the Inspector and click Make it 3D for an instant extruded gold look, then adjust the depth, angle and colors. Turn it in space with 3D tilt X and Y in Transform. Keyframe the tilt for a rotating logo reveal.',
+          { h: 'Merge node' },
+          'On the Fusion page, add a Merge node to bring a second image or video into a clip, either over it (foreground, like a logo or overlay) or under it (background, like a new sky behind a keyed shot). Choose the input in the Node Inspector.'
+        ],
+        practice: 'Make a title card: Bokeh particles, gold 3D text that tilts in over 2 seconds, and a logo merged in the corner.',
+        tips: ['Particles with Add blend look great over dark footage.']
+      },
+      {
         id: 'effects-recipes', title: 'Effects recipes', minutes: 5, page: 'edit',
         goal: 'Use effects to support the story, not distract from it.',
         body: [

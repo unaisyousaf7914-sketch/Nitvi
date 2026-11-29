@@ -2,8 +2,16 @@
 import { store } from './store.js';
 import { Renderer } from './gl.js';
 import { mediaUrl, dbToGain, Emitter, clamp } from './util.js';
-import { trackAt } from './tracker.js';
+import { trackAt, pinCorners } from './tracker.js';
 import { gridLayers } from './multicam.js';
+import { maskFor } from './masks.js';
+import { drawParticles, defaultParticles } from './particles.js';
+
+function shadeHex(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (s) => Math.round(((n >> s) & 255) * f);
+  return `rgb(${c(16)},${c(8)},${c(0)})`;
+}
 
 export function drawTitle(canvas, T, w, h) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -30,7 +38,20 @@ export function drawTitle(canvas, T, w, h) {
   }
   lines.forEach((line, i) => {
     const y = y0 + i * lh;
-    if (T.shadow > 0) {
+    // 3D extrusion: stack darker copies behind the face along the depth direction
+    const depth = (T.depth || 0) * k;
+    if (depth > 0) {
+      const a = ((T.depthAngle ?? 45) * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a);
+      const steps = Math.ceil(depth);
+      for (let s = steps; s >= 1; s--) {
+        const shade = 0.55 + 0.45 * (1 - s / steps);
+        ctx.fillStyle = shadeHex(T.depthColor || '#5a2a00', shade);
+        if (s === steps && T.shadow > 0) { ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = T.shadow * k; ctx.shadowOffsetY = T.shadow * 0.3 * k; }
+        ctx.fillText(line, x + dx * s, y + dy * s);
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      }
+    }
+    if (T.shadow > 0 && depth <= 0) {
       ctx.shadowColor = 'rgba(0,0,0,0.6)';
       ctx.shadowBlur = T.shadow * k;
       ctx.shadowOffsetY = T.shadow * 0.3 * k;
@@ -41,8 +62,16 @@ export function drawTitle(canvas, T, w, h) {
       ctx.lineJoin = 'round';
       ctx.strokeText(line, x, y);
     }
-    ctx.fillStyle = T.color;
+    if (T.gradient) {
+      const g = ctx.createLinearGradient(0, y - size / 2, 0, y + size / 2);
+      g.addColorStop(0, T.color); g.addColorStop(1, T.color2 || '#ff7a3d');
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = T.color;
     ctx.fillText(line, x, y);
+    if (depth > 0) { // subtle top highlight for a bevel feel
+      ctx.save(); ctx.globalAlpha = 0.25; ctx.fillStyle = '#ffffff'; ctx.fillText(line, x - 0.6 * k, y - 0.8 * k); ctx.restore();
+      ctx.fillStyle = T.gradient ? ctx.fillStyle : T.color;
+    }
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
@@ -322,6 +351,23 @@ class Engine extends Emitter {
         if (nested && on && depth < 4) this._syncTl(nested, c.in + (t - c.start), playing && t >= c.start, live, prefix + c.id + '/', depth + 1);
         continue;
       }
+      // Merge-node video inputs follow their host clip
+      if (c.fx && c.enabled !== false && track && !track.hidden) {
+        for (const f of c.fx) {
+          if (f.type !== 'merge' || f.enabled === false || !f.params.media) continue;
+          const m = store.media(f.params.media);
+          if (!m || m.type !== 'video') continue;
+          const pc = this.mergeClip(c, prefix + c.id, f);
+          live.add(pc.id);
+          const on = t >= c.start && t < end;
+          if (!on && !(c.start - t > 0 && c.start - t < 2)) continue;
+          const s = this.ensure(pc, pc.id);
+          if (!s) continue;
+          const want = pc.in + Math.max(0, t - c.start);
+          if (playing && on) { if (s.el.paused) { s.el.currentTime = want; s.el.play().catch(() => {}); } else if (Math.abs(s.el.currentTime - want) > 0.25) s.el.currentTime = want; }
+          else { if (!s.el.paused) s.el.pause(); if (Math.abs(s.el.currentTime - want) > 0.5 / fps && !s.el.seeking) s.el.currentTime = want; }
+        }
+      }
       if (c.kind !== 'video' && c.kind !== 'audio') continue;
       const key = prefix + c.id;
       live.add(key);
@@ -394,10 +440,16 @@ class Engine extends Emitter {
         x: store.propAt(c, 'x', t),
         y: store.propAt(c, 'y', t),
         rotation: store.propAt(c, 'rotation', t),
+        rotX: store.propAt(c, 'rotX', t) || 0, rotY: store.propAt(c, 'rotY', t) || 0,
         blend: c.props.blend, flipH: c.props.flipH, flipV: c.props.flipV,
         cropL: c.props.cropL, cropR: c.props.cropR, cropT: c.props.cropT, cropB: c.props.cropB,
-        fx: this.noFx ? null : c.fx, time: t
+        fx: this.noFx ? null : c.fx, time: t,
+        _mc: c.masks && c.masks.length ? c : null, _key: key, _lt: lt,
+        _merges: !this.noFx && c.fx ? c.fx.filter((f) => f.type === 'merge' && f.enabled !== false && f.params.media) : null, _clip: c
       };
+      // corner pin: this clip is pinned onto another clip's tracked surface
+      const pin = c.pinTo ? pinCorners(c, tl.clips, t) : null;
+      if (pin) L.pin = pin;
       // masks set to follow the clip's motion track
       if (L.fx && c.trackData && L.fx.some((f) => f.type === 'mask' && f.params.follow)) {
         const tp = trackAt(c, t);
@@ -436,6 +488,16 @@ class Engine extends Emitter {
         layers.push(L);
         continue;
       }
+      if (c.kind === 'particles') {
+        this.pcanvases = this.pcanvases || new Map();
+        let cv = this.pcanvases.get(key);
+        if (!cv) { cv = document.createElement('canvas'); this.pcanvases.set(key, cv); }
+        drawParticles(cv, c.particles, lt, outW, outH, outW / W);
+        this._titleSeen.add('p:' + key);
+        L.source = cv; L.version = true; L.sw = outW; L.sh = outH;
+        layers.push(L);
+        continue;
+      }
       if (c.kind === 'title') {
         const tt = this.title(c, outW, outH, key);
         this._titleSeen.add(key);
@@ -458,7 +520,47 @@ class Engine extends Emitter {
       layers.push(L);
     }
     if (depth === 0) for (const k of [...this.titles.keys()]) if (!this._titleSeen.has(k)) this.titles.delete(k);
+    // Merge nodes: insert their input layers right above/below the clip they belong to
+    if (layers.some((L) => L._merges && L._merges.length)) {
+      const out = [];
+      for (const L of layers) {
+        const ms = L._merges || [];
+        const make = (f) => this.mergeLayer(L._clip, L._key, f, t);
+        ms.filter((f) => f.params.mode === 'under').forEach((f) => { const M = make(f); if (M) out.push(M); });
+        out.push(L);
+        ms.filter((f) => f.params.mode !== 'under').forEach((f) => { const M = make(f); if (M) out.push(M); });
+      }
+      layers.length = 0;
+      layers.push(...out);
+    }
+    // drawn masks are rasterized once the source size is known
+    for (const L of layers) {
+      if (!L._mc || this.noFx) continue;
+      const m = maskFor(L._mc, L._key, L._lt, L.sw || W, L.sh || H);
+      if (m) { L.maskCanvas = m.canvas; L.maskVersion = m.version; }
+    }
     return layers;
+  }
+
+  // pseudo clip that plays a Merge node's input in step with its host clip
+  mergeClip(host, key, f) {
+    return { id: key + '/m/' + f.id, kind: 'video', mediaId: f.params.media, trackId: host.trackId, start: host.start, duration: host.duration, in: f.params.offset || 0, props: { speed: 1 } };
+  }
+
+  mergeLayer(host, key, f, t) {
+    const m = store.media(f.params.media);
+    if (!m) return null;
+    const L = { type: 'layer', opacity: f.params.opacity, scale: f.params.scale, x: f.params.x, y: f.params.y, rotation: 0, blend: f.params.blend, time: t };
+    if (m.type === 'image') {
+      const img = this.image(m);
+      if (!img.complete || !img.naturalWidth) return null;
+      Object.assign(L, { source: img, version: 'img', sw: img.naturalWidth, sh: img.naturalHeight });
+      return L;
+    }
+    const pc = this.mergeClip(host, key, f);
+    const s = this.ensure(pc, pc.id);
+    if (!s || s.el.readyState < 2) return null;
+    return Object.assign(L, { source: s.el, version: true, sw: s.el.videoWidth || m.width, sh: s.el.videoHeight || m.height });
   }
 
   setPreviewSize(w, h) {
@@ -503,6 +605,19 @@ class Engine extends Emitter {
       if (c.kind === 'image') {
         const m = store.media(c.mediaId);
         if (m) { const img = this.image(m); if (!img.complete) waits.push(img.decode().catch(() => {})); }
+      }
+      for (const f of c.fx || []) {
+        if (f.type !== 'merge' || f.enabled === false) continue;
+        const m = store.media(f.params.media);
+        if (!m || m.type !== 'video') continue;
+        const pc = this.mergeClip(c, prefix + c.id, f);
+        const ms = this.ensure(pc, pc.id);
+        if (!ms) continue;
+        const want = pc.in + (t - c.start);
+        waits.push((async () => {
+          if (ms.el.readyState < 1) await waitEvent(ms.el, ['loadedmetadata', 'error'], 10000);
+          if (Math.abs(ms.el.currentTime - want) > 0.0005 || ms.el.readyState < 2) { const pr = waitEvent(ms.el, ['seeked', 'error'], 8000); ms.el.currentTime = Math.min(want, Math.max(0, (ms.el.duration || want + 1) - 0.001)); await pr; }
+        })());
       }
       if (c.kind !== 'video') continue;
       const s = this.ensure(c, prefix + c.id);

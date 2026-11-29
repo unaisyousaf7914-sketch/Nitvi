@@ -1,7 +1,8 @@
 // Project state, undo/redo history and all timeline editing operations.
 import { uid, deepClone, Emitter, clamp } from './util.js';
+import { defaultParticles } from './particles.js';
 
-export const ANIMATABLE = ['scale', 'x', 'y', 'rotation', 'opacity', 'volume'];
+export const ANIMATABLE = ['scale', 'x', 'y', 'rotation', 'rotX', 'rotY', 'opacity', 'volume'];
 
 export function defaultGrade() {
   return {
@@ -15,7 +16,7 @@ export function defaultGrade() {
 
 export function defaultProps() {
   return {
-    scale: 1, x: 0, y: 0, rotation: 0, opacity: 1, blend: 'normal', flipH: false, flipV: false,
+    scale: 1, x: 0, y: 0, rotation: 0, rotX: 0, rotY: 0, opacity: 1, blend: 'normal', flipH: false, flipV: false,
     cropL: 0, cropR: 0, cropT: 0, cropB: 0,
     speed: 1, volume: 0, pan: 0,
     fadeIn: 0, fadeOut: 0, transIn: 'fade', transOut: 'fade'
@@ -251,6 +252,7 @@ class Store extends Emitter {
     if (kind !== 'audio') c.grade = defaultGrade();
     if (kind === 'title') c.title = Object.assign(defaultTitle(), extra.title || {});
     if (kind === 'solid') c.color = extra.color || '#1e3a5f';
+    if (kind === 'particles') c.particles = extra.particles || defaultParticles(extra.ptype || 'snow');
     if (kind === 'audio') delete c.grade;
     return c;
   }
@@ -326,7 +328,7 @@ class Store extends Emitter {
     let track = vts[vts.length - 1];
     const busy = (t) => this.project.clips.some((c) => c.trackId === t.id && c.start < start + dur && c.start + c.duration > start);
     if (!track || track.locked || busy(track)) track = this.addTrack('video');
-    const name = kind === 'title' ? 'Title' : kind === 'solid' ? 'Solid Color' : 'Adjustment';
+    const name = kind === 'title' ? 'Title' : kind === 'solid' ? 'Solid Color' : kind === 'particles' ? 'Particles' : 'Adjustment';
     const c = this.makeClip(kind, track.id, start, dur, { name, ...extra });
     this.project.clips.push(c);
     return c;

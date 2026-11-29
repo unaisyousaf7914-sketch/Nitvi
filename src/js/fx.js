@@ -30,6 +30,16 @@ export const VIDEO_FX = {
   motionblur: { name: 'Motion Blur', cat: 'Blur & Sharpen', desc: 'Directional streak blur', params: { length: n('Length (px)', 0, 120, 25, 1), angle: n('Angle', 0, 180, 0, 1) } },
   zoomblur: { name: 'Zoom Blur', cat: 'Blur & Sharpen', desc: 'Radial speed blur from the center', params: { amount: n('Amount', 0, 0.5, 0.12, 0.005) } },
   tint: { name: 'Color Tint', cat: 'Color', desc: 'Wash the picture with one color', params: { color: { label: 'Tint color', type: 'color', def: '#ff3d6b' }, amount: n('Amount', 0, 1, 0.5) } },
+  merge: {
+    name: 'Merge (second input)', cat: 'Compositing', desc: 'Layer another image or video over or under this clip',
+    params: {
+      media: { label: 'Input', type: 'media', def: '' },
+      mode: { label: 'Layer', type: 'select', def: 'over', options: [['over', 'Over this clip (foreground)'], ['under', 'Under this clip (background)']] },
+      blend: { label: 'Blend', type: 'select', def: 'normal', options: [['normal', 'Normal'], ['add', 'Add'], ['screen', 'Screen'], ['multiply', 'Multiply']] },
+      scale: n('Size', 0.05, 3, 0.4, 0.01), x: n('Position X', -2000, 2000, 0, 1), y: n('Position Y', -2000, 2000, 0, 1),
+      opacity: n('Opacity', 0, 1, 1), offset: n('Start offset (s)', 0, 600, 0, 0.1)
+    }
+  },
   glitch: { name: 'Digital Glitch', cat: 'Stylize', desc: 'Animated block shifts and RGB split', params: { amount: n('Amount', 0, 1, 0.5), speed: n('Speed', 0.1, 4, 1) } },
   lumakey: { name: 'Luma Key', cat: 'Keying', desc: 'Make dark (or bright) areas transparent', params: { threshold: n('Threshold', 0, 1, 0.15), softness: n('Softness', 0, 1, 0.1), invert: { label: 'Key out brights', type: 'bool', def: false } } },
   pixelate: { name: 'Mosaic / Pixelate', cat: 'Stylize', desc: 'Censor or retro pixel look', params: { size: n('Block size', 2, 120, 16, 1) } },
@@ -129,6 +139,9 @@ export function videoFxSection(clip, { slider, selectField, section, commit, rer
         const pick = el('button', { class: 'mini', title: 'Pick the key color from the viewer' }, 'Pick');
         pick.addEventListener('click', () => pickColor((hex) => { fx.params[k] = hex; c.value = hex; engine.needsRender = true; commit('pick color'); }));
         rows.push(el('div', { class: 'field wide' }, el('label', {}, p.label), el('div', { style: { display: 'flex', gap: '6px' } }, c, pick)));
+      } else if (p.type === 'media') {
+        const opts = [['', 'Choose from Media Pool…'], ...store.project.media.filter((m) => m.type !== 'audio').map((m) => [m.id, m.name])];
+        rows.push(selectField(p.label, opts, () => fx.params[k], (v) => (fx.params[k] = v)));
       } else if (p.type === 'select') {
         rows.push(selectField(p.label, p.options, () => fx.params[k], (v) => (fx.params[k] = v)));
       } else if (p.type === 'bool') {

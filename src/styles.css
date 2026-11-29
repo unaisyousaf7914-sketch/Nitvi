@@ -779,3 +779,12 @@ body.tool-trim .clip .handle { cursor: col-resize; }
 .tl-switch select { max-width: 170px; font-weight: 600; }
 .tl-switch button { padding: 2px 8px; }
 
+
+/* ---------- Phase 3: particles, planar pick, merge ---------- */
+.clip.particles { background: radial-gradient(circle at 20% 40%, #fff6 0 2px, transparent 3px) 0 0 / 14px 14px, linear-gradient(180deg, #2c5a8f, #1d3d66); }
+.pick-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pick-svg polygon { fill: rgba(176, 124, 255, .18); stroke: #b07cff; stroke-width: 2; }
+.pick-svg circle { fill: #fff; stroke: #b07cff; stroke-width: 2; }
+.pick-svg text { fill: #fff; font: bold 13px Segoe UI, sans-serif; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+.fu-wire.merge { stroke: #b07cff; filter: drop-shadow(0 0 3px rgba(176, 124, 255, .5)); }
+.fx-merge { background: linear-gradient(135deg, #ffd27a 50%, #4f8cff 50%); }

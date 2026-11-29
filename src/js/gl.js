@@ -3,11 +3,11 @@ import { hexToRgb } from './util.js';
 
 const VS = `#version 300 es
 in vec2 aPos;
-in vec2 aUv;
-out vec2 vUv;
+in vec3 aUv;
+out vec3 vUvq;
 out vec2 vFrag;
 void main() {
-  vUv = aUv;
+  vUvq = aUv;
   vFrag = aPos * 0.5 + 0.5;
   gl_Position = vec4(aPos, 0.0, 1.0);
 }`;
@@ -69,8 +69,9 @@ vec3 grade(vec3 c, vec2 uv) {
 const FS_LAYER = `#version 300 es
 precision highp float;
 precision mediump sampler3D;
-in vec2 vUv;
+in vec3 vUvq;
 in vec2 vFrag;
+vec2 vUv;
 uniform sampler2D uTex;
 uniform float uOpacity;
 uniform vec2 uTexel;
@@ -89,6 +90,8 @@ uniform vec4 fTint;   // rgb, amount
 uniform vec4 fMask;   // cx, cy, w, h
 uniform vec4 fMask2;  // enabled, shape, feather, invert
 uniform vec4 fShadow; // dx, dy (texels), softness (texels), opacity
+uniform sampler2D uMaskTex;
+uniform bool uHasMask;
 out vec4 outColor;
 ${GRADE}
 
@@ -178,6 +181,7 @@ float maskAlpha(vec2 uv) {
 }
 
 void main() {
+  vUv = vUvq.xy / vUvq.z;
   vec2 uv = fxUv(vUv);
   vec4 t = base(uv);
   if (uSharpen > 0.0 && fBlur <= 0.0 && !uSolid) {
@@ -209,6 +213,7 @@ void main() {
     t.a *= al;
   }
   t.a *= maskAlpha(vUv);
+  if (uHasMask) t.a *= texture(uMaskTex, vUv).r; // drawn masks (rotoscoping)
   if (fKey.w > 0.5 && fKeyX.z > 0.5) { outColor = vec4(vec3(t.a) * uOpacity, uOpacity); return; }
   if (fGlow > 0.0) {
     vec4 g = blurAt(uv, fGlowRad);
@@ -397,9 +402,9 @@ export class Renderer {
     this.buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
     gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 20, 8);
     this.texCache = new WeakMap();
     this.curveCache = new Map();
     this.lutCache = new Map();
@@ -682,6 +687,18 @@ export class Renderer {
       gl.uniform3fv(P.u.uSolidColor, L.solid ? hexToRgb(L.color) : [1, 1, 1]);
       this._setGrade(P, L.grade, luts, bypass);
       this._setFx(P, L.fx, L.time || 0, L.fxScale || 1);
+      // drawn masks: rasterized shape texture on unit 3
+      if (L.maskCanvas) {
+        const mt = this.uploadSource(L.maskCanvas, L.maskVersion);
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, mt || this.solidTex);
+        gl.uniform1i(P.u.uHasMask, mt ? 1 : 0);
+      } else {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, this.solidTex);
+        gl.uniform1i(P.u.uHasMask, 0);
+      }
+      gl.uniform1i(P.u.uMaskTex, 3);
       gl.bufferData(gl.ARRAY_BUFFER, quad(L, pw, ph), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
@@ -722,7 +739,7 @@ export class Renderer {
     gl.uniform2f(this.yuvProg.u.uSize, this.w, this.h);
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, -1, 1, 0, -1, 1, 0, 1, 1, 1, 1, 1]), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 0, 1, 1, -1, 1, 0, 1, -1, 1, 0, 1, 1, 1, 1, 1, 1, 1]), gl.DYNAMIC_DRAW);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.viewport(0, 0, this.w, this.h);
     return { fb: this.yuv.fb, w: tw, h: th };
@@ -791,23 +808,50 @@ export class Renderer {
 }
 
 // Build a transformed quad (triangle strip) in NDC with crop-aware UVs.
-function quad(L, pw, ph) {
+// Build the clip's quad (triangle strip) in NDC with perspective-correct UVs.
+// Supports crop, flip, 2D rotation, 3D tilt (rotX/rotY) and a 4-corner pin (L.pin, project pixels tl,tr,br,bl).
+export function quadCorners(L, pw, ph) {
   const sw = L.solid ? pw : L.sw, sh = L.solid ? ph : L.sh;
   const fit = L.fill ? 1 : Math.min(pw / sw, ph / sh);
   const cl = L.cropL || 0, cr = L.cropR || 0, ct = L.cropT || 0, cb = L.cropB || 0;
   const w = sw * fit * L.scale, h = sh * fit * L.scale;
   const cx = pw / 2 + L.x, cy = ph / 2 + L.y;
-  // crop shrinks the quad and the uv range together
   const x0 = -w / 2 + cl * w, x1 = w / 2 - cr * w;
   const y0 = -h / 2 + ct * h, y1 = h / 2 - cb * h;
-  let u0 = cl, u1 = 1 - cr, v0 = ct, v1 = 1 - cb;
+  if (L.pin) return L.pin;
+  const a = (L.rotation * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+  const rx = ((L.rotX || 0) * Math.PI) / 180, ry = ((L.rotY || 0) * Math.PI) / 180;
+  const f = Math.max(pw, ph) * 1.4; // camera distance (about a 40 degree lens)
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => {
+    const X1 = x * Math.cos(ry), Z1 = -x * Math.sin(ry);
+    const Y2 = y * Math.cos(rx) - Z1 * Math.sin(rx), Z2 = y * Math.sin(rx) + Z1 * Math.cos(rx);
+    const X3 = X1 * ca - Y2 * sa, Y3 = X1 * sa + Y2 * ca;
+    const s = f / Math.max(f * 0.05, f + Z2);
+    return [cx + X3 * s, cy + Y3 * s];
+  });
+}
+
+function quad(L, pw, ph) {
+  const cl = L.cropL || 0, cr = L.cropR || 0, ct = L.cropT || 0, cb = L.cropB || 0;
+  let u0 = L.pin ? 0 : cl, u1 = L.pin ? 1 : 1 - cr, v0 = L.pin ? 0 : ct, v1 = L.pin ? 1 : 1 - cb;
   if (L.flipH) [u0, u1] = [u1, u0];
   if (L.flipV) [v0, v1] = [v1, v0];
-  const a = (L.rotation * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
-  const P = (x, y) => {
-    const rx = x * ca - y * sa + cx, ry = x * sa + y * ca + cy;
-    return [(rx / pw) * 2 - 1, 1 - (ry / ph) * 2];
-  };
-  const tl = P(x0, y0), tr = P(x1, y0), bl = P(x0, y1), br = P(x1, y1);
-  return new Float32Array([bl[0], bl[1], u0, v1, br[0], br[1], u1, v1, tl[0], tl[1], u0, v0, tr[0], tr[1], u1, v0]);
+  const p = quadCorners(L, pw, ph); // tl, tr, br, bl
+  // projective weights from the diagonals' intersection (keeps textures straight in perspective)
+  const q = [1, 1, 1, 1];
+  const [A, B, C, D] = p;
+  const den = (C[0] - A[0]) * (D[1] - B[1]) - (C[1] - A[1]) * (D[0] - B[0]);
+  if (Math.abs(den) > 1e-9) {
+    const t = ((B[0] - A[0]) * (D[1] - B[1]) - (B[1] - A[1]) * (D[0] - B[0])) / den;
+    const s = ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) / den;
+    if (t > 0 && t < 1 && s > 0 && s < 1) {
+      const ix = A[0] + t * (C[0] - A[0]), iy = A[1] + t * (C[1] - A[1]);
+      const d = p.map(([x, y]) => Math.hypot(x - ix, y - iy));
+      q[0] = (d[0] + d[2]) / d[2]; q[2] = (d[2] + d[0]) / d[0];
+      q[1] = (d[1] + d[3]) / d[3]; q[3] = (d[3] + d[1]) / d[1];
+    }
+  }
+  const uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  const V = (i) => [(p[i][0] / pw) * 2 - 1, 1 - (p[i][1] / ph) * 2, uv[i][0] * q[i], uv[i][1] * q[i], q[i]];
+  return new Float32Array([...V(3), ...V(2), ...V(0), ...V(1)]); // bl, br, tl, tr
 }

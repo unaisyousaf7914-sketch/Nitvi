@@ -4,6 +4,9 @@ import { engine } from './engine.js';
 import { $, el, timecode, toast, clamp } from './util.js';
 import { videoFxSection, audioFxSection } from './fx.js';
 import { looksSection } from './easy.js';
+import { PARTICLE_PRESETS, defaultParticles } from './particles.js';
+import { masksSection } from './masks.js';
+import { pickCorners, trackPlane } from './tracker.js';
 import { pickArea, trackClip, attachToTrack, blurTrackedArea, stabilizeClip } from './tracker.js';
 
 let refreshers = [];
@@ -157,18 +160,57 @@ export function renderInspector() {
         colorField('Bg color', () => T.bgColor, (x) => (T.bgColor = x)),
         slider({ label: 'Bg opacity', min: 0, max: 1, step: 0.01, get: () => T.bgOpacity, set: (x) => (T.bgOpacity = x), scale: 100, decimals: 0 })
       ]));
+      body.appendChild(section('3D text', [
+        el('button', { class: 'primary wide-btn', onclick: () => {
+          Object.assign(T, { depth: 14, depthAngle: 55, depthColor: '#6b3a00', gradient: true, color: '#fff3c4', color2: '#ffb13d', bold: true, shadow: 18 });
+          Object.assign(v.props, { rotX: 14, rotY: -18 });
+          liveCommit('make 3D'); engine.needsRender = true; renderInspector();
+        } }, '✦ Make it 3D (gold)'),
+        slider({ label: 'Depth', min: 0, max: 60, step: 1, decimals: 0, def: 0, get: () => T.depth || 0, set: (x) => (T.depth = x) }),
+        slider({ label: 'Depth angle', min: 0, max: 360, step: 1, decimals: 0, def: 45, get: () => T.depthAngle ?? 45, set: (x) => (T.depthAngle = x) }),
+        colorField('Depth color', () => T.depthColor || '#6b3a00', (x) => (T.depthColor = x)),
+        toggleField('Gradient face', () => T.gradient, (x) => (T.gradient = x)),
+        colorField('Gradient bottom', () => T.color2 || '#ff7a3d', (x) => (T.color2 = x)),
+        el('div', { class: 'muted small' }, 'Use 3D tilt X / Y in Transform to turn the text in space.')
+      ], false));
     }
     if (v.kind === 'solid') body.appendChild(section('Generator', [colorField('Color', () => v.color, (x) => (v.color = x))]));
+    if (v.kind === 'particles') {
+      const P = v.particles;
+      const type = el('select', {}, Object.entries(PARTICLE_PRESETS).map(([k, p]) => el('option', { value: k }, p.label)));
+      type.value = P.type;
+      type.addEventListener('change', () => { v.particles = { ...defaultParticles(type.value), seed: P.seed }; v.name = 'Particles (' + PARTICLE_PRESETS[type.value].label + ')'; liveCommit('particle type'); engine.needsRender = true; renderInspector(); });
+      body.appendChild(section('Particles', [
+        el('div', { class: 'field wide' }, el('label', {}, 'Type'), type),
+        slider({ label: 'Amount', min: 1, max: 1500, step: 1, decimals: 0, get: () => P.count, set: (x) => (P.count = x) }),
+        slider({ label: 'Size', min: 0.5, max: 150, step: 0.5, decimals: 1, get: () => P.size, set: (x) => (P.size = x) }),
+        slider({ label: 'Speed', min: 0, max: 4, step: 0.01, get: () => P.speed, set: (x) => (P.speed = x) }),
+        slider({ label: 'Wind', min: -1, max: 1, step: 0.01, get: () => P.wind, set: (x) => (P.wind = x) }),
+        slider({ label: 'Opacity', min: 0, max: 1, step: 0.01, scale: 100, decimals: 0, get: () => P.opacity, set: (x) => (P.opacity = x) }),
+        colorField('Color', () => P.color, (x) => (P.color = x)),
+        colorField('Second color', () => P.color2, (x) => (P.color2 = x)),
+        slider({ label: 'Variation', min: 1, max: 99, step: 1, decimals: 0, get: () => P.seed, set: (x) => (P.seed = x) })
+      ]));
+    }
+    if (v.pinTo) {
+      const src = store.clip(v.pinTo);
+      body.appendChild(section('Corner pin', [
+        el('div', { class: 'muted small' }, `Pinned onto the tracked surface of ${src ? src.name : 'a clip'}. Position and size follow that surface.`),
+        el('button', { onclick: () => { delete v.pinTo; liveCommit('unpin'); engine.needsRender = true; renderInspector(); } }, 'Unpin')
+      ]));
+    }
     if (v.kind !== 'adjustment') {
       body.appendChild(section('Transform', [
         slider({ label: 'Zoom', min: 0.05, max: 5, step: 0.01, ...prop(v, 'scale'), scale: 100, decimals: 1 }),
         slider({ label: 'Position X', min: -W, max: W, step: 1, ...prop(v, 'x'), decimals: 0 }),
         slider({ label: 'Position Y', min: -H, max: H, step: 1, ...prop(v, 'y'), decimals: 0 }),
         slider({ label: 'Rotation', min: -180, max: 180, step: 0.1, ...prop(v, 'rotation'), decimals: 1 }),
+        slider({ label: '3D tilt X', min: -85, max: 85, step: 0.5, ...prop(v, 'rotX'), decimals: 1 }),
+        slider({ label: '3D tilt Y', min: -85, max: 85, step: 0.5, ...prop(v, 'rotY'), decimals: 1 }),
         toggleField('Flip horizontal', () => v.props.flipH, (x) => (v.props.flipH = x)),
         toggleField('Flip vertical', () => v.props.flipV, (x) => (v.props.flipV = x)),
         el('div', { style: { textAlign: 'right' } }, el('button', { onclick: () => {
-          ['scale', 'x', 'y', 'rotation'].forEach((k) => { v.props[k] = defaultProps()[k]; delete v.keyframes[k]; });
+          ['scale', 'x', 'y', 'rotation', 'rotX', 'rotY'].forEach((k) => { v.props[k] = defaultProps()[k]; delete v.keyframes[k]; });
           v.props.flipH = v.props.flipV = false;
           liveCommit('reset transform'); renderInspector(); engine.needsRender = true;
         } }, 'Reset Transform'))
@@ -186,6 +228,7 @@ export function renderInspector() {
       v.kind !== 'adjustment' ? selectField('Blend mode', [['normal', 'Normal'], ['add', 'Add'], ['screen', 'Screen'], ['multiply', 'Multiply']], () => v.props.blend, (x) => (v.props.blend = x)) : null
     ])));
     body.appendChild(advSec(videoFxSection(v, { slider, selectField, section, commit: liveCommit, rerender: renderInspector })));
+    if (v.kind !== 'adjustment') body.appendChild(advSec(masksSection(v, { slider, section, commit: liveCommit, rerender: renderInspector })));
     const maxFade = () => Math.min(10, v.duration);
     const transOpts = [['fade', 'Cross dissolve / fade'], ['dip', 'Dip to color'], ['wipe', 'Wipe'], ['slide', 'Slide'], ['zoom', 'Zoom']];
     body.appendChild(section('Video Transitions', [
@@ -261,6 +304,28 @@ function trackingSection(c) {
       el('button', { onclick: () => { const n = blurTrackedArea(c, 'blur'); if (n) { liveCommit('tracked blur'); engine.needsRender = true; toast('Blur added: it follows the tracked area'); } } }, 'Blur tracked area'),
       el('button', { onclick: () => { const n = blurTrackedArea(c, 'pixelate'); if (n) { liveCommit('tracked pixelate'); engine.needsRender = true; toast('Pixelation added: it follows the tracked area'); } } }, 'Pixelate (censor)'),
       el('button', { onclick: () => { delete c.trackData; liveCommit('clear track'); engine.needsRender = true; renderInspector(); } }, 'Clear track')));
+  }
+  // --- planar tracker / corner pin ---
+  items.push(el('div', { class: 'sub-h' }, 'Planar tracker (screens, signs, walls)'));
+  const hasPlane = c.planeData && c.planeData.points && c.planeData.points.length;
+  items.push(el('button', { class: 'primary wide-btn', onclick: async () => {
+    const corners = await pickCorners(c);
+    if (!corners) return;
+    if (await trackPlane(c, corners)) renderInspector();
+  } }, hasPlane ? 'Track surface again…' : 'Track a surface (click 4 corners)…'));
+  if (hasPlane) {
+    const pts = c.planeData.points;
+    items.push(el('div', { class: 'track-info', style: { color: '#b07cff' } }, `✓ Surface tracked over ${pts.length} frames`));
+    const others = store.project.clips.filter((k) => k.id !== c.id && ['video', 'image', 'title', 'solid', 'compound'].includes(k.kind));
+    const sel = el('select', {}, [el('option', { value: '' }, others.length ? 'Choose a clip…' : 'Add an image or video on a higher track'), ...others.map((k) => el('option', { value: k.id }, k.kind === 'title' ? 'Title: ' + k.title.text.split('\n')[0] : k.name))]);
+    items.push(el('div', { class: 'field wide' }, el('label', {}, 'Pin onto it'), el('div', { style: { display: 'flex', gap: '6px' } }, sel,
+      el('button', { onclick: () => {
+        const t = store.clip(sel.value);
+        if (!t) { toast('Choose a clip to pin'); return; }
+        t.pinTo = c.id; liveCommit('corner pin'); engine.needsRender = true;
+        toast(`${t.kind === 'title' ? 'Title' : t.name} is pinned onto the tracked surface`);
+      } }, 'Pin'))));
+    items.push(el('button', { onclick: () => { delete c.planeData; store.project.clips.forEach((k) => { if (k.pinTo === c.id) delete k.pinTo; }); liveCommit('clear plane'); engine.needsRender = true; renderInspector(); } }, 'Clear surface track'));
   }
   return section('Tracking & Stabilization', items, true);
 }

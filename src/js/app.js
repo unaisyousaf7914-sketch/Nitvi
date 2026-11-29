@@ -1,7 +1,8 @@
 // Nitvi renderer entry point.
 import { store, newProject, defaultGrade } from './store.js';
 import { engine } from './engine.js';
-import { $, $$, el, toast, timecode, modal, isTyping, promptText, mediaUrl } from './util.js';
+import { $, $$, el, toast, timecode, modal, isTyping, promptText, mediaUrl, contextMenu } from './util.js';
+import { PARTICLE_PRESETS } from './particles.js';
 import { initPool, renderPool, importFiles, checkMissing, renderMeta, generateEditProxies } from './media.js';
 import { initTimeline, render as renderTimeline, setZoom, zoomFit, makeCompound } from './timeline.js';
 import { initInspector } from './inspector.js';
@@ -12,7 +13,8 @@ import { ICON, applyIcons } from './icons.js';
 import { showHome, hideHome, homeOpen, addRecent } from './home.js';
 import { openGuide, closeGuide, guideOpen } from './guide.js';
 import { initFx } from './fx.js';
-import { drawTrack } from './tracker.js';
+import { drawTrack, drawPlane } from './tracker.js';
+import { drawMaskOverlay, maskEditing } from './masks.js';
 import { initFusion } from './fusion.js';
 import { subtitleMenu, addSubtitleAtPlayhead, importSubs, exportSubs } from './subtitles.js';
 import { openCourse, closeCourse, courseOpen } from './course.js';
@@ -123,6 +125,9 @@ function drawOverlay() {
   if (engine.multicamView && isMulticam()) { drawGridLabels(guides.getContext('2d'), guides.width, guides.height); return; }
   const sel = store.primaryClip(['video']);
   if (sel && sel.trackData && store.ui.page !== 'deliver') drawTrack(guides.getContext('2d'), guides.width / store.project.settings.width, sel);
+  if (sel && sel.planeData && store.ui.page !== 'deliver') drawPlane(guides.getContext('2d'), guides.width / store.project.settings.width, sel);
+  if (store.ui.page === 'edit' || store.ui.page === 'fusion') drawMaskOverlay(guides.getContext('2d'), guides.width / store.project.settings.width);
+  if (maskEditing()) return; // no transform box while drawing or editing a mask
   const c = transformTarget();
   if (!c) return;
   const ctx = guides.getContext('2d');
@@ -682,6 +687,13 @@ function boot() {
   bind('#btnAddTitle', () => run('addTitle'));
   bind('#btnAddSolid', () => run('addSolid'));
   bind('#btnAddAdj', () => run('addAdjustment'));
+  $('#btnAddParticles').addEventListener('click', (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    contextMenu(r.left, r.top - 8 - 26 * Object.keys(PARTICLE_PRESETS).length, Object.entries(PARTICLE_PRESETS).map(([k, p]) => ({ label: p.label, action: () => {
+      const c = store.addGenerated('particles', store.ui.playhead, { ptype: k, name: 'Particles (' + p.label + ')' });
+      store.ui.selection = new Set([c.id]); store.commit('particles'); store.emit('selection'); engine.needsRender = true;
+    } })));
+  });
 
   engine.on('play', (p) => { $('#btnPlay').innerHTML = p ? ICON.pause : ICON.play; });
   let lastTc = 0;

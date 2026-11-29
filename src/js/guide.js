@@ -128,6 +128,17 @@ const SECTIONS = [
 </ul>`
   },
   {
+    id: 'vfx-pro', title: 'Masks, planar tracking & 3D', icon: 'adjust', html: `
+<ul>
+  <li><b>Drawn masks</b>: Inspector → <i>Masks (rotoscoping)</i> → <b>+ Draw mask</b>. Click points in the viewer and click the first point to close. <i>Edit shape</i> at another time adds a shape keyframe, so the mask can follow moving things.</li>
+  <li><b>Planar tracker</b>: Inspector → <i>Tracking &amp; Stabilization</i> → <b>Track a surface</b>, then click 4 corners. Then <b>Pin onto it</b> any image, video or title to replace a screen or sign in perspective.</li>
+  <li><b>3D tilt</b>: Transform → <i>3D tilt X / Y</i> turns any clip in perspective (keyframeable).</li>
+  <li><b>3D text</b>: select a title → <i>3D text</i> → <b>Make it 3D</b>.</li>
+  <li><b>Particles</b>: the <b>Particles</b> button under the Media Pool adds snow, rain, sparks, confetti, dust, bokeh or fireflies.</li>
+  <li><b>Merge node</b> (Fusion): layers a second image or video over or under the clip.</li>
+</ul>`
+  },
+  {
     id: 'fusion', title: 'Fusion (node compositing)', icon: 'nodes', html: `
 <p>The <b>Fusion</b> page (${k('Shift+3')}) shows the selected clip as a <b>node tree</b>: <i>MediaIn → Transform → effects → ColorCorrector → MediaOut</i>. The viewer shows the result.</p>
 <ul>
