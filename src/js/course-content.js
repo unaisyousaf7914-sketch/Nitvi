@@ -450,6 +450,89 @@ export const MODULES = [
         ],
         practice: 'Make a 5-second flashback using the recipe above.',
         tips: ['Put effects on an Adjustment clip to apply them to everything underneath.']
+      },
+      {
+        id: '3d-lab', title: '3D Modeling Lab', minutes: 7, page: '3d',
+        goal: 'Build a small 3D scene and use it as a clip in your video.',
+        body: [
+          'A 3D Scene is a clip on your timeline, like a title. Open it from Home → 3D Modeling Lab, or the 3D page in the bottom bar, and click New 3D Scene.',
+          { h: 'Building the scene' },
+          { list: [
+            'Add ▸ gives you cubes, spheres, cylinders, cones, donuts, pyramids, capsules, gems, domes, rings, knots, hearts, stars, planes and 3D text.',
+            'Click an object to select it. Move, Rotate and Scale (keys G, R, S) switch the colored handles. Drag a handle to change the object.',
+            'Left-drag empty space to orbit, right-drag to pan, wheel to zoom. F frames the selected object.',
+            'Properties on the right: exact location/rotation/scale, material (color, metallic, roughness, glow, presets like Gold or Chrome), and lights.'
+          ] },
+          { h: 'Models from Blender and the internet' },
+          'Add ▸ Import model loads .glb, .gltf and .obj files (in Blender use File ▸ Export ▸ glTF 2.0). Add ▸ Get free 3D models online opens a library of free CC0 models from Poly Haven; one click downloads a model into C:\\Nitvi\\media\\Assets and adds it.',
+          { h: 'Camera and animation' },
+          'Orbit to a nice angle and click Set camera; press 0 to look through the render camera. To animate, move the playhead, change an object and press I (Insert keyframe). Once a channel has keyframes, every change at another time is recorded automatically. Key the camera at two times for a camera move.',
+          'With See-through background on (the default), the 3D scene sits on top of the video tracks below it.'
+        ],
+        practice: 'Make a 4-second logo reveal: 3D text that turns 90° while the camera pushes in, on top of a video clip.',
+        tips: ['Metallic 1 with Roughness 0.2 looks like polished metal; Studio reflections must be on for it to shine.']
+      },
+      {
+        id: 'picture-lab', title: 'Picture Lab (Paint 3D tools)', minutes: 6, page: 'edit',
+        goal: 'Paint and build pictures with 2D and 3D tools.',
+        body: [
+          'Open Home → Picture Lab (or Workspace ▸ Picture Lab, Ctrl+Shift+P). Everything is a layer: see them on the right with thumbnails, drag to reorder, eye to hide, lock to protect, and the History tab to scrub back through every step.',
+          { list: [
+            'Brushes (B): marker, ink pen, calligraphy, oil, watercolor, pencil, crayon, spray can, pixel pen, highlighter and neon glow. [ and ] change the size; tablet pressure works.',
+            'Eraser (E), Fill bucket (G) and color Picker (I).',
+            '2D shapes (U): over 50 shapes in a library with search. Each shape has settings (points, depth, sides, thickness, arrow head), fill types (solid, gradient, radial, 3-color, photo inside), gradient outlines and effects: 3D bevel, glass, inner shadow, neon, long shadow and sticker edge. One click on a Shape style applies a full look.',
+            '3D shapes (3) and 3D doodle (D): drop real 3D objects into the picture, or draw an outline and it becomes a 3D object. Drag the purple 3D handle (or Alt+drag) to turn it.',
+            'Stickers, Effects (whole-picture looks, glow, vignette and colored lighting that also lights 3D objects) and Crop (C).',
+            'Photos: Photo, Camera (take a picture with your webcam) or Online (free photos). On a photo, Magic select cuts the subject out automatically; Remove a color handles green screens.'
+          ] },
+          'Export ▸ PNG keeps see-through areas; JPG and WebP make smaller files. Export PNG + add to Media Pool puts the picture straight into your video project.'
+        ],
+        practice: 'Make a thumbnail: photo of yourself with Magic select, a glass speech bubble, 3D text and a Sunset effect.',
+        tips: ['Pictures are saved in C:\\Nitvi\\media\\Pictures. Save keeps an editable .nitvipic design file.']
+      },
+      {
+        id: 'design-lab', title: 'Design Lab (graphic design)', minutes: 5, page: 'edit',
+        goal: 'Make posters, cards, thumbnails and slides quickly.',
+        body: [
+          'Home → Design Lab opens with Templates: YouTube thumbnail, Instagram post, Story/Status, Quote card, Poster, Business card, Logo, Presentation slide, Certificate and Facebook cover. Pick one and replace the text and photos.',
+          { list: [
+            'Elements: photo frames in many shapes (drop a photo onto a frame; Ctrl+drag moves the photo inside), all shapes, lines and background gradients.',
+            'Styles: ready text styles (heading, subheading, body, neon, handwritten, gradient, outline and more).',
+            'Brand kit: save your colors and fonts. They appear as swatches next to every color picker, and Apply brand restyles a whole design. Work/Brand profiles (Unais, Veezol) keep their own kit.',
+            'Smart guides: while dragging, layers snap to the canvas center and edges and to other layers (hold Alt to move freely).',
+            'Canvas: any size up to 16K, with presets for every platform.'
+          ] }
+        ],
+        practice: 'Make a business card for yourself using your brand kit colors.',
+        tips: ['Use two fonts at most: one for headings and one for body text.']
+      },
+      {
+        id: 'animation-lab', title: 'Animation Lab', minutes: 5, page: 'edit',
+        goal: 'Animate text, shapes, photos and 3D objects.',
+        body: [
+          'Home → Animation Lab has the same tools as the Picture Lab plus a timeline at the bottom.',
+          { list: [
+            'Select a layer and click ✦ Presets: fade, fly in, drop in with a bounce, pop in, spin, pulse, shake, swing, or a 3D turntable for 3D objects.',
+            'Or animate by hand: press K (◆ Keyframe), move the time, change the layer. Every change is recorded automatically once a layer has keyframes.',
+            'Drag diamonds on the timeline to retime them. Space plays, comma and period step one frame.',
+            'Export ▸ MP4 video, see-through WebM (for overlays on other videos) or animated GIF. If a project is open, the file goes straight into the Media Pool.'
+          ] }
+        ],
+        practice: 'Make a 3-second lower third: a rounded bar flies in from the left, then your name fades in on top.',
+        tips: ['See-through WebM keeps transparency, so it works like a title on the Edit timeline.']
+      },
+      {
+        id: 'project-maker', title: 'Project Maker and social formats', minutes: 4, page: 'edit',
+        goal: 'Get a finished first cut in one minute, in the right format.',
+        body: [
+          'Home → Project Maker asks three things: what you are making (YouTube, Shorts/Reels/TikTok, Facebook video or feed, X, WhatsApp Status, slideshow or cinematic film), your photos/videos and music, and a style. It creates the project at the right size and builds the edit: opening title, clips with fades and slow zooms on photos, a color look, music that fades out, and an end card.',
+          'Then fine-tune it on the Edit page like any project.',
+          { h: 'Exporting for each platform' },
+          'The Deliver page has presets for YouTube (1080p, 4K, 8K), TikTok, Instagram, Facebook (1080p, 4K, feed/Reels), X (16:9 and vertical/square) and WhatsApp (video and Status, kept small so they send quickly), plus a 16K master.',
+          '16K (15360×8640) projects work everywhere. For export, Nitvi renders at half size on the graphics card and upscales to the full 16K with Lanczos, using H.265.'
+        ],
+        practice: 'Make a WhatsApp Status from five phone photos and a song with the Project Maker.',
+        tips: ['WhatsApp Status is limited to about 90 seconds; X to 2 minutes 20 seconds. The Project Maker keeps within those.']
       }
     ]
   },

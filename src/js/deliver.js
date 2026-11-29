@@ -9,12 +9,17 @@ const PRESETS = [
   { id: 'master', label: 'H.264 Master', sub: 'MP4 · project size', format: 'mp4-h264', scale: 1, crf: 16 },
   { id: 'youtube', label: 'YouTube 1080p', sub: 'MP4 · 1920 wide', format: 'mp4-h264', width: 1920, crf: 18, brand: 'youtube' },
   { id: 'youtube4k', label: 'YouTube 4K', sub: 'MP4 · 3840 wide', format: 'mp4-h264', width: 3840, crf: 18, brand: 'youtube' },
+  { id: 'master16k', label: '16K Master', sub: 'H.265 · 15360 wide', format: 'mp4-h265', width: 15360, crf: 18 },
   { id: 'youtube8k', label: 'YouTube 8K', sub: 'H.265 · 7680 wide', format: 'mp4-h265', width: 7680, crf: 18, brand: 'youtube' },
   { id: 'tiktok', label: 'TikTok', sub: 'MP4 · 1080 wide', format: 'mp4-h264', width: 1080, crf: 20, brand: 'tiktok' },
   { id: 'instagram', label: 'Instagram', sub: 'MP4 · 1080 wide', format: 'mp4-h264', width: 1080, crf: 20, brand: 'instagram' },
   { id: 'facebook', label: 'Facebook 1080p', sub: 'MP4 · 1920 wide', format: 'mp4-h264', width: 1920, crf: 19, brand: 'facebook' },
   { id: 'facebook4k', label: 'Facebook 4K', sub: 'MP4 · 3840 wide', format: 'mp4-h264', width: 3840, crf: 19, brand: 'facebook' },
   { id: 'facebookfeed', label: 'Facebook Feed / Reels', sub: 'MP4 · 1080 wide (4:5, 9:16)', format: 'mp4-h264', width: 1080, crf: 19, brand: 'facebook' },
+  { id: 'x', label: 'X (Twitter) 1080p', sub: 'MP4 · 1920 wide · ≤ 2:20', format: 'mp4-h264', width: 1920, crf: 21, brand: 'x' },
+  { id: 'xvert', label: 'X vertical / square', sub: 'MP4 · 1080 wide', format: 'mp4-h264', width: 1080, crf: 21, brand: 'x' },
+  { id: 'whatsapp', label: 'WhatsApp video', sub: 'MP4 · 720p · small file', format: 'mp4-h264', width: 1280, crf: 26, brand: 'whatsapp' },
+  { id: 'whatsappstatus', label: 'WhatsApp Status', sub: 'MP4 · 1080 wide · small', format: 'mp4-h264', width: 1080, crf: 25, brand: 'whatsapp' },
   { id: 'hevc', label: 'H.265 / HEVC', sub: 'MP4 · smaller files', format: 'mp4-h265', scale: 1, crf: 18 },
   { id: 'prores', label: 'ProRes 422 HQ', sub: 'MOV · for editing', format: 'mov-prores', scale: 1, crf: 16 },
   { id: 'webm', label: 'WebM VP9', sub: 'for the web', format: 'webm', scale: 1, crf: 20 },
@@ -119,7 +124,11 @@ export async function startRender(outputOverride, cfgOverride) {
   const output = typeof outputOverride === 'string' ? outputOverride : await window.nitvi.exportPath(`${base}.${fmt[2]}`, fmt[2]);
   if (!output) return;
   const audioOnly = cfg.format === 'mp3' || cfg.format === 'wav';
-  const [w, h] = outSize();
+  const [W, H] = outSize();
+  // above 8K the GPU renders at half size and FFmpeg upscales to the full size (keeps GPU memory in bounds)
+  const big = W > 8192 || H > 8192;
+  const w = big ? Math.round(W / 4) * 2 : W, h = big ? Math.round(H / 4) * 2 : H;
+  if (big && cfg.format === 'mp4-h264') { cfg.format = 'mp4-h265'; toast('16K needs H.265 (H.264 stops at 8K), switched automatically', 4000); }
   let fps = store.fps;
   if (cfg.format === 'gif') fps = Math.min(15, fps);
   const total = Math.max(1, Math.round((re - rs) * fps));
@@ -131,8 +140,9 @@ export async function startRender(outputOverride, cfgOverride) {
   try {
     await window.nitvi.exportStart({
       pixfmt: useYuv ? 'yuv420p' : 'rgba',
+      upscale: big ? { w: W, h: H } : null,
       output, width: w, height: h, fps, duration: re - rs, format: cfg.format, crf: cfg.quality, preset: cfg.speed,
-      audio: audioList(rs, re), masterVolume: dbToGain(store.project.master.volume || 0), audioOnly, useGpu: cfg.gpu
+      audio: audioList(rs, re), masterVolume: dbToGain(store.project.master.volume || 0), audioOnly, useGpu: cfg.gpu && !big
     });
     if (!audioOnly) {
       await engine.beginExport(w, h);
@@ -216,7 +226,7 @@ export function renderDeliver() {
   fmt.value = cfg.format;
   fmt.addEventListener('change', () => { cfg.format = fmt.value; cfg.preset = ''; renderDeliver(); });
   const res = el('select', {}, [
-    [0, `Project (${s.width} x ${s.height})`], [7680, '7680 wide (8K UHD)'], [3840, '3840 wide (4K UHD)'], [2560, '2560 wide (1440p)'], [1920, '1920 wide (1080p)'],
+    [0, `Project (${s.width} x ${s.height})`], [15360, '15360 wide (16K)'], [7680, '7680 wide (8K UHD)'], [3840, '3840 wide (4K UHD)'], [2560, '2560 wide (1440p)'], [1920, '1920 wide (1080p)'],
     [1280, '1280 wide (720p)'], [854, '854 wide (480p)'], [480, '480 wide']
   ].map(([v, t]) => el('option', { value: v }, t)));
   res.value = cfg.width;

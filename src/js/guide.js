@@ -7,7 +7,7 @@ const k = (s) => `<kbd>${s}</kbd>`;
 const SECTIONS = [
   {
     id: 'start', title: 'Getting started', icon: 'home', html: `
-<p>Nitvi is a free video editor for Windows and Mac. You can edit, color grade, mix audio and export videos, all in one app.</p>
+<p>Nitvi is a video editor for Windows and Mac. You can edit, color grade, mix audio and export videos, all in one app.</p>
 <h3>Your first video in 5 steps</h3>
 <ol>
   <li><b>Create a project</b> on the Home screen. Pick a name, a resolution (for example 1080p, or 9:16 vertical for TikTok/Reels/Shorts) and a frame rate.</li>
@@ -147,7 +147,36 @@ const SECTIONS = [
   <li><b>Bypass a node</b>: double-click it (its wire turns gray). <b>Delete a node</b>: select it and press ${k('Delete')}.</li>
   <li><b>Move around</b>: drag nodes to arrange them, drag the background to pan, and use the mouse wheel to zoom.</li>
 </ul>
-<p>Nodes run one after another in a single chain (Nitvi has no branching Merge nodes). To layer several images, put them on separate video tracks.</p>`
+<p>Nodes run one after another in a chain. A <b>Merge</b> node brings in a second image or video over or under the clip; for more layers, use separate video tracks.</p>`
+  },
+  {
+    id: '3d', title: '3D Modeling Lab', icon: 'cube', html: `
+<p>A <b>3D Scene</b> is a clip on the timeline. Open the <b>3D</b> page (or Home → 3D Modeling Lab) and click <b>New 3D Scene</b>.</p>
+<ul>
+  <li><b>Add ▸</b> shapes, 3D text, lights, <b>Import model</b> (.glb, .gltf, .obj from Blender) or <b>Get free 3D models online</b>.</li>
+  <li>${k('G')} move · ${k('R')} rotate · ${k('S')} scale · ${k('Shift+D')} duplicate · ${k('X')} delete · ${k('F')} frame · ${k('0')} camera view · ${k('I')} keyframe.</li>
+  <li>Left-drag orbit, right-drag pan, wheel zoom. <b>Set camera</b> uses the current view for the render.</li>
+  <li>Materials: color, metallic, roughness, glow and presets (Plastic, Metal, Chrome, Gold, Glass, Rubber).</li>
+</ul>`
+  },
+  {
+    id: 'labs', title: 'Picture, Design and Animation Labs', icon: 'image', html: `
+<p>Open from <b>Home → Labs</b>. One layered canvas with three modes (switch at the top):</p>
+<ul>
+  <li><b>Picture</b>: 11 brushes, eraser ${k('E')}, fill ${k('G')}, 2D shapes ${k('U')} (50+ with settings, fills and effects), 3D shapes ${k('3')}, 3D doodle ${k('D')}, stickers, effects and lighting, crop ${k('C')}, picker ${k('I')}, magic background removal.</li>
+  <li><b>Design</b>: templates for every format, photo frames, text styles, brand kit, smart guides.</li>
+  <li><b>Animation</b>: keyframes ${k('K')} and presets on a timeline; export MP4, see-through WebM or GIF.</li>
+  <li>Photos from file, <b>Camera</b> (webcam) or <b>Online</b> (free photos). Canvas up to 16K.</li>
+  <li>${k('Ctrl+Z')}/${k('Ctrl+Y')} undo/redo, History tab, ${k('Ctrl+S')} save design, ${k('Ctrl+E')} export, ${k('Space')} pan (play in Animation).</li>
+</ul>
+<p>Files go to <code>C:\\Nitvi\\media\\Pictures</code> and <code>C:\\Nitvi\\media\\Animations</code>.</p>`
+  },
+  {
+    id: 'maker', title: 'Project Maker, assets and formats', icon: 'wand', html: `
+<p><b>Project Maker</b> (Home) builds a whole edit from your media and music: pick the format (YouTube, Shorts/Reels/TikTok, Facebook, X, WhatsApp Status, slideshow, film) and a style.</p>
+<p><b>Free assets online</b> (Home, Labs, 3D page): photos from Openverse and CC0 3D models from Poly Haven, saved in <code>C:\\Nitvi\\media\\Assets</code> with their credits.</p>
+<p><b>Camera</b>: the camera button in the Media Pool takes a photo straight into your project.</p>
+<p><b>16K</b> (15360×8640) is available for projects, Labs and export (H.265; rendered at half size on the GPU and upscaled with Lanczos).</p>`
   },
   {
     id: 'tracking', title: 'Tracking & stabilization', icon: 'select', html: `

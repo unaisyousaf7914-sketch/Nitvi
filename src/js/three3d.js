@@ -14,6 +14,7 @@ export { THREE };
 // ---------------- data model ----------------
 export const SHAPES = {
   cube: 'Cube', sphere: 'Sphere', cylinder: 'Cylinder', cone: 'Cone', torus: 'Torus', plane: 'Plane', text: '3D Text', model: 'Model',
+  pyramid: 'Pyramid', capsule: 'Capsule', gem: 'Gem', hemisphere: 'Dome', ring3d: 'Ring', knot: 'Knot', heart3d: 'Heart', star3d: 'Star',
   sun: 'Sun light', point: 'Point light'
 };
 const COLORS = ['#ff3d6b', '#7b2ff7', '#ffb13d', '#2fbf71', '#4f8cff', '#e8e8ee'];
@@ -109,7 +110,12 @@ function getModel(path) {
     };
     const fail = (e) => { m.error = String(e && e.message || e); onAsyncReady(); resolve(null); };
     if (ext === 'obj') new OBJLoader().load(url, done, undefined, fail);
-    else new GLTFLoader().load(url, (g) => done(g.scene), undefined, fail);
+    else {
+      // textures/.bin next to a .gltf are resolved relative to the file's folder
+      const gl = new GLTFLoader();
+      gl.setResourcePath(mediaUrl(path.replace(/[^\\/]+$/, '')));
+      gl.load(url, (g) => done(g.scene), undefined, fail);
+    }
   });
   models.set(path, m);
   return m;
@@ -138,6 +144,26 @@ function geometryFor(o) {
     case 'cone': return new THREE.ConeGeometry(0.6, 1.2, 48);
     case 'torus': return new THREE.TorusGeometry(0.5, 0.18, 32, 96);
     case 'plane': return new THREE.PlaneGeometry(1, 1);
+    case 'pyramid': return new THREE.ConeGeometry(0.7, 1.1, 4, 1).rotateY(Math.PI / 4);
+    case 'capsule': return new THREE.CapsuleGeometry(0.35, 0.6, 12, 32);
+    case 'gem': return new THREE.IcosahedronGeometry(0.6, 0);
+    case 'hemisphere': return new THREE.SphereGeometry(0.6, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2);
+    case 'ring3d': return new THREE.TorusGeometry(0.5, 0.06, 16, 96);
+    case 'knot': return new THREE.TorusKnotGeometry(0.4, 0.13, 160, 24);
+    case 'heart3d': case 'star3d': case 'doodle': {
+      // extrude a 2D outline (points normalised to -0.5..0.5) into a solid
+      let pts = o.params.points;
+      if (o.type === 'heart3d') pts = Array.from({ length: 64 }, (_, i) => { const t = (i / 64) * Math.PI * 2; return [16 * Math.sin(t) ** 3 / 34, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 34]; });
+      if (o.type === 'star3d') pts = Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.22 : 0.5; return [Math.cos(a) * r, Math.sin(a) * r]; });
+      if (!pts || pts.length < 3) return null;
+      const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+      const soft = o.params.soft !== false && o.type === 'doodle' ? 0.12 : 0.04;
+      const g = new THREE.ExtrudeGeometry(shape, { depth: o.params.depth ?? 0.25, bevelEnabled: true, bevelThickness: soft, bevelSize: soft * 0.8, bevelSegments: o.params.soft === false ? 1 : 8, curveSegments: 16 });
+      g.computeBoundingBox();
+      const bb = g.boundingBox;
+      g.translate(-(bb.max.x + bb.min.x) / 2, -(bb.max.y + bb.min.y) / 2, -(bb.max.z + bb.min.z) / 2);
+      return g;
+    }
     case 'text': {
       const f = getFont(o.params.font || 'helvetiker').font;
       if (!f) return null;
@@ -159,7 +185,7 @@ function materialFor(m) {
 }
 
 // structural signature: anything that needs a new mesh (not transforms / animation)
-const sigOf = (o) => JSON.stringify([o.type, o.params, o.type === 'model' ? null : [o.material.wireframe, o.material.flat]]);
+const sigOf = (o) => JSON.stringify([o.type, o.params, o.type === 'model' || !o.material ? null : [o.material.wireframe, o.material.flat]]);
 
 export class SceneView {
   constructor() {
@@ -202,7 +228,7 @@ export class SceneView {
       n.visible = o.visible !== false;
       // live material / light values (no rebuild needed)
       if (n.isLight) { n.intensity = o.params.intensity; n.color.set(o.params.color); if (n.isPointLight) n.distance = o.params.distance || 0; }
-      else if (o.type !== 'model') n.traverse((m) => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial) { const M = o.material; m.material.color.set(M.color); m.material.metalness = M.metalness; m.material.roughness = M.roughness; m.material.emissive.set(M.emissive || '#000000'); m.material.emissiveIntensity = M.emissiveIntensity ?? 1; } });
+      else if (o.type !== 'model' && o.material) n.traverse((m) => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial) { const M = o.material; m.material.color.set(M.color); m.material.metalness = M.metalness; m.material.roughness = M.roughness; m.material.emissive.set(M.emissive || '#000000'); m.material.emissiveIntensity = M.emissiveIntensity ?? 1; } });
     }
     for (const [id, e] of this.nodes) if (!live.has(id)) { S.remove(e.node); dispose(e.node); this.nodes.delete(id); }
     // camera
@@ -288,6 +314,48 @@ export function render3D(c, key, lt, w, h) {
   ctx.drawImage(r.gl.domElement, 0, 0);
   return out;
 }
+
+// Render one object on a transparent background, framed to fill w×h (used by Picture / Animation Lab 3D layers)
+let L3 = null;
+export function renderObject(obj, w, h, light = {}) {
+  if (!L3) {
+    const canvas = document.createElement('canvas');
+    const gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    gl.outputColorSpace = THREE.SRGBColorSpace;
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    L3 = { gl, env: environmentFor(gl), view: new SceneView() };
+  }
+  const data = {
+    bg: 'transparent', ambient: light.ambient ?? 0.8, ground: false, env: true,
+    camera: { fov: 28, pos: [0, 0, 6], target: [0, 0, 0], keys: {} },
+    objects: [Object.assign({ id: 'o', visible: true, pos: [0, 0, 0], scale: [1, 1, 1], keys: {} }, obj),
+      { id: 'sun', type: 'sun', pos: light.pos || [3, 4, 5], rot: [0, 0, 0], scale: [1, 1, 1], params: { intensity: light.intensity ?? 2.6, color: light.color || '#ffffff' }, keys: {} }]
+  };
+  const v = L3.view;
+  v.sync(data, 0);
+  v.scene.environment = L3.env;
+  const entry = v.nodes.get('o');
+  const node = entry && entry.node;
+  // frame the object: fit its bounding box into the view
+  v.camera.aspect = w / h;
+  if (node) {
+    node.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(node);
+    if (!box.isEmpty()) {
+      const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+      node.position.sub(c);
+      const vfov = THREE.MathUtils.degToRad(28);
+      const dist = Math.max(s.y / 2 / Math.tan(vfov / 2), s.x / 2 / Math.tan(vfov / 2) / v.camera.aspect) * 1.08 + s.z / 2;
+      v.camera.position.set(0, 0, dist); v.camera.lookAt(0, 0, 0); v.camera.near = 0.01; v.camera.far = dist * 10;
+    }
+  }
+  v.camera.updateProjectionMatrix();
+  if (L3.gl.domElement.width !== w || L3.gl.domElement.height !== h) L3.gl.setSize(w, h, false);
+  L3.gl.setClearColor(0x000000, 0);
+  L3.gl.render(v.scene, v.camera);
+  return L3.gl.domElement;
+}
+export const objectReady = (obj) => sceneReady({ objects: [obj] });
 
 export function forget3D(liveKeys) {
   if (!R) return;

@@ -18,6 +18,10 @@ import { drawMaskOverlay, maskEditing } from './masks.js';
 import { initFusion } from './fusion.js';
 import { init3D } from './page3d.js';
 import { openLab, closeLab, labOpen } from './lab.js';
+import { openAssets } from './assets.js';
+window.__openAssets = (kind, cb) => openAssets(kind, cb);
+import { openProjectMaker } from './projectmaker.js';
+window.__openProjectMaker = () => openProjectMaker();
 import { subtitleMenu, addSubtitleAtPlayhead, importSubs, exportSubs } from './subtitles.js';
 import { openCourse, closeCourse, courseOpen } from './course.js';
 import { initEasy } from './easy.js';
@@ -355,7 +359,9 @@ const homeHandlers = {
   resume: () => hideHome()
 };
 
-window.__openPictureLab = () => openLab();
+window.__openPictureLab = () => openLab('picture');
+window.__openLab = (m) => openLab(m);
+window.__nitviCreate = (o) => createProject(o);
 window.__nitviImport = (paths) => importFiles(paths);
 window.__nitviProjectOpen = () => projectOpen && !homeOpen();
 window.__nitviMediaPath = (id) => { const m = store.media(id); return m && m.type === 'image' ? m.path : null; };
@@ -411,13 +417,13 @@ async function projectSettings() {
   const name = el('input', { type: 'text', value: store.project.name });
   const res = el('select', {}, [
     ['1280x720', 'HD 720p (1280×720)'], ['1920x1080', 'Full HD 1080p (1920×1080)'], ['2560x1440', 'QHD 1440p (2560×1440)'],
-    ['7680x4320', '8K UHD (7680×4320)'], ['3840x2160', '4K UHD (3840×2160)'], ['4096x2160', 'DCI 4K (4096×2160)'], ['1080x1920', 'Vertical 9:16 (1080×1920)'],
+    ['15360x8640', '16K (15360×8640)'], ['7680x4320', '8K UHD (7680×4320)'], ['3840x2160', '4K UHD (3840×2160)'], ['4096x2160', 'DCI 4K (4096×2160)'], ['1080x1920', 'Vertical 9:16 (1080×1920)'],
     ['1080x1350', 'Portrait 4:5 (1080×1350)'], ['1080x1080', 'Square 1:1 (1080×1080)'], ['custom', 'Custom…']
   ].map(([v, t]) => el('option', { value: v }, t)));
   const key = `${s.width}x${s.height}`;
   res.value = [...res.options].some((o) => o.value === key) ? key : 'custom';
-  const cw = el('input', { type: 'number', value: s.width, min: 16, max: 8192, style: { width: '90px' } });
-  const ch = el('input', { type: 'number', value: s.height, min: 16, max: 8192, style: { width: '90px' } });
+  const cw = el('input', { type: 'number', value: s.width, min: 16, max: 16384, style: { width: '90px' } });
+  const ch = el('input', { type: 'number', value: s.height, min: 16, max: 16384, style: { width: '90px' } });
   const custom = el('div', { style: { display: res.value === 'custom' ? 'flex' : 'none', gap: '6px', alignItems: 'center' } }, cw, '×', ch);
   res.addEventListener('change', () => {
     custom.style.display = res.value === 'custom' ? 'flex' : 'none';
@@ -499,7 +505,10 @@ const cmds = {
   'page:edit': () => setPage('edit'),
   'page:fusion': () => setPage('fusion'),
   'page:3d': () => setPage('3d'),
-  pictureLab: () => openLab(),
+  pictureLab: () => openLab('picture'),
+  designLab: () => openLab('design'),
+  animLab: () => openLab('anim'),
+  projectMaker: () => window.__openProjectMaker && window.__openProjectMaker(),
   lab3d: () => window.__open3DLab(),
   addSubtitle: addSubtitleAtPlayhead,
   importSubs: () => importSubs(),
@@ -659,6 +668,7 @@ function boot() {
   bind('#btnNew', () => run('new'));
   bind('#btnOpen', () => run('open'));
   bind('#btnSave', () => run('save'));
+  bind('#btnCamera', async () => { const { captureFromCamera } = await import('./camera.js'); const p = await captureFromCamera(); if (p) importFiles([p]); });
   bind('#btnUndo', () => run('undo'));
   bind('#btnRedo', () => run('redo'));
   bind('#btnSettings', projectSettings);

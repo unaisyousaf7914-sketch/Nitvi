@@ -265,7 +265,9 @@ class ExportJob {
     } else if (fmt === 'wav') {
       args.push('-c:a', 'pcm_s24le');
     } else {
-      if (!yuv) args.push('-vf', 'vflip');
+      // 16K: frames are rendered at half size on the GPU and upscaled here with Lanczos
+      const vf = [!yuv ? 'vflip' : null, o.upscale ? `scale=${o.upscale.w}:${o.upscale.h}:flags=lanczos` : null].filter(Boolean).join(',');
+      if (vf) args.push('-vf', vf);
       if (fmt === 'webm') {
         args.push('-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(o.crf + 12), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4', '-pix_fmt', 'yuv420p');
         if (hasAudio) args.push('-c:a', 'libopus', '-b:a', '192k');

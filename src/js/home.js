@@ -24,7 +24,7 @@ function removeRecent(path) {
 }
 
 const RES = [
-  ['7680x4320', '8K Ultra HD', '16:9'],
+  ['15360x8640', '16K', '16:9'], ['7680x4320', '8K Ultra HD', '16:9'],
   ['1920x1080', 'Full HD 1080p', '16:9'], ['3840x2160', '4K Ultra HD', '16:9'], ['1280x720', 'HD 720p', '16:9'],
   ['1080x1920', 'Vertical (TikTok, Reels, Shorts)', '9:16'], ['1080x1080', 'Square (Instagram)', '1:1'], ['1080x1350', 'Portrait (Instagram, Facebook)', '4:5'],
   ['2560x1440', 'QHD 1440p', '16:9'], ['4096x2160', 'DCI 4K Cinema', '17:9']
@@ -72,7 +72,11 @@ export async function showHome(h) {
     btn('book', 'Guide', () => openGuide('start')),
     el('div', { class: 'home-sep' }, 'Labs'),
     btn('cube', '3D Modeling Lab', () => window.__open3DLab && window.__open3DLab(), 'lab-btn lab-3d'),
-    btn('image', 'Picture Lab', () => window.__openPictureLab && window.__openPictureLab(), 'lab-btn lab-pic'),
+    btn('image', 'Picture Lab', () => window.__openLab && window.__openLab('picture'), 'lab-btn lab-pic'),
+    btn('design', 'Design Lab', () => window.__openLab && window.__openLab('design'), 'lab-btn lab-design'),
+    btn('motion', 'Animation Lab', () => window.__openLab && window.__openLab('anim'), 'lab-btn lab-anim'),
+    btn('wand', 'Project Maker', () => window.__openProjectMaker && window.__openProjectMaker(), 'lab-btn lab-maker'),
+    btn('download', 'Free assets online', () => window.__openAssets && window.__openAssets('images'), 'lab-btn lab-assets'),
     el('div', { class: 'home-spacer' }),
     el('div', { class: 'profile-card' }, avatarEl(currentUser(), 'big-av'),
       el('div', { style: { flex: 1, minWidth: 0 } }, el('b', {}, currentUser().name, el('span', { class: 'profile-type' }, currentUser().type === 'work' ? 'Work / Brand' : 'Personal')),
@@ -96,7 +100,9 @@ export async function showHome(h) {
     ['Cinematic film', '7680×4320 (8K) · 24 fps', ICON.clapper, { width: 7680, height: 4320, fps: 24 }, 'qs-c'],
     ['Instagram post', '1080×1080 · 30 fps', BRAND.instagram, { width: 1080, height: 1080, fps: 30 }, 'qs-ig'],
     ['Facebook video', '1920×1080 · 30 fps', BRAND.facebook, { width: 1920, height: 1080, fps: 30 }, 'qs-fb'],
-    ['Facebook feed (4:5)', '1080×1350 · 30 fps', BRAND.facebook, { width: 1080, height: 1350, fps: 30 }, 'qs-fb']
+    ['Facebook feed (4:5)', '1080×1350 · 30 fps', BRAND.facebook, { width: 1080, height: 1350, fps: 30 }, 'qs-fb'],
+    ['X (Twitter) video', '1920×1080 · 30 fps', BRAND.x, { width: 1920, height: 1080, fps: 30 }, 'qs-x'],
+    ['WhatsApp Status', '1080×1920 · 30 fps', BRAND.whatsapp, { width: 1080, height: 1920, fps: 30 }, 'qs-wa']
   ];
   const qs = el('div', { class: 'quick-grid' });
   for (const [label, sub, icon, cfg, cls] of quick) {

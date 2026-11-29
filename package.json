@@ -26,6 +26,7 @@
       "main.js",
       "preload.js",
       "ffmpeg.js",
+      "assets.js",
       "src/**/*",
       "build/icon.png",
       "build/icon.ico",

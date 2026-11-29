@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { Readable } = require('stream');
 const ff = require('./ffmpeg');
+const assets = require('./assets');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -82,6 +83,9 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
+  // allow the camera (Picture Lab / Media Pool "Take a photo"); nothing else
+  win.webContents.session.setPermissionRequestHandler((_wc, perm, cb, details) => cb(perm === 'media' && !(details.mediaTypes || []).includes('audio')));
+  win.webContents.session.setPermissionCheckHandler((_wc, perm) => perm === 'media');
   if (process.env.NITVI_SELFTEST) selfTest(win);
   win.on('close', (e) => {
     if (win.__forceClose) return;
@@ -153,6 +157,9 @@ function buildMenu() {
         { label: '3D Page', click: cmd('page:3d') },
         { type: 'separator' },
         { label: 'Picture Lab', accelerator: 'CmdOrCtrl+Shift+P', click: cmd('pictureLab') },
+        { label: 'Design Lab', click: cmd('designLab') },
+        { label: 'Animation Lab', click: cmd('animLab') },
+        { label: 'Project Maker', click: cmd('projectMaker') },
         { label: '3D Modeling Lab', click: cmd('lab3d') },
         { label: 'Color Page', click: cmd('page:color') },
         { label: 'Audio Page', click: cmd('page:audio') },
@@ -393,6 +400,42 @@ ipcMain.handle('lab:openDesign', async () => {
   return { path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
 });
 
+// Picture/Animation Lab: animation export through a PNG sequence
+let animDir = null;
+ipcMain.handle('anim:begin', () => {
+  animDir = path.join(app.getPath('temp'), 'nitvi-anim-' + Date.now());
+  fs.mkdirSync(animDir, { recursive: true });
+  return true;
+});
+ipcMain.handle('anim:frame', (_e, i, dataUrl) => {
+  fs.writeFileSync(path.join(animDir, String(i).padStart(6, '0') + '.png'), Buffer.from(String(dataUrl).split(',')[1], 'base64'));
+  return true;
+});
+ipcMain.handle('anim:end', async (_e, name, fmt, fps) => {
+  const outDir = path.join(defaultDir(), 'Animations');
+  fs.mkdirSync(outDir, { recursive: true });
+  const ext = fmt === 'webm' ? 'webm' : fmt === 'gif' ? 'gif' : 'mp4';
+  const safe = String(name || 'Animation').replace(/[<>:"/\\|?*]+/g, '_').slice(0, 80) || 'Animation';
+  let target = path.join(outDir, safe + '.' + ext), n = 2;
+  while (fs.existsSync(target)) target = path.join(outDir, safe + ' (' + n++ + ').' + ext);
+  const input = ['-y', '-framerate', String(fps || 30), '-i', path.join(animDir, '%06d.png')];
+  const args = fmt === 'webm' ? [...input, '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', '28', '-row-mt', '1', '-auto-alt-ref', '0', target]
+    : fmt === 'gif' ? [...input, '-vf', 'fps=' + Math.min(fps || 30, 25) + ',scale=min(960\\,iw):-1:flags=lanczos,split[a][b];[a]palettegen=reserve_transparent=1[p];[b][p]paletteuse', target]
+    : [...input, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'medium', '-movflags', '+faststart', target];
+  await new Promise((resolve, reject) => {
+    const p = require('child_process').spawn(ff.ffmpegPath, args, { windowsHide: true });
+    let err = '';
+    p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+    p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err.split('\n').slice(-3).join(' ')))));
+  }).finally(() => { try { fs.rmSync(animDir, { recursive: true, force: true }); } catch (e) {} });
+  return target;
+});
+
+ipcMain.handle('assets:searchImages', (_e, q, page, cc0) => assets.searchImages(q, page, cc0));
+ipcMain.handle('assets:searchModels', (_e, q) => assets.searchModels(q));
+ipcMain.handle('assets:downloadImage', (_e, it) => assets.downloadImage(defaultDir(), it));
+ipcMain.handle('assets:downloadModel', (_e, id) => assets.downloadModel(defaultDir(), id));
+
 ipcMain.handle('model:open', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Import 3D Model', defaultPath: defaultDir(), filters: [{ name: '3D models (Blender export)', extensions: ['glb', 'gltf', 'obj'] }], properties: ['openFile'] });
   return r.canceled ? null : r.filePaths[0];
@@ -422,6 +465,10 @@ ipcMain.handle('export:start', async (_e, opts) => {
   if (opts.useGpu) {
     const encs = await ff.detectEncoders();
     opts.hw = encs[0] || null;
+    // hardware encoders have size limits (H.264 ≈ 4096 wide, HEVC ≈ 8192): fall back to the CPU encoder above them
+    const W = (opts.upscale && opts.upscale.w) || opts.width, H = (opts.upscale && opts.upscale.h) || opts.height;
+    const hevc = opts.format === 'mp4-h265';
+    if (opts.hw && (hevc ? W > 8192 || H > 8192 : W > 4096 || H > 4096)) opts.hw = null;
   }
   exportJob = new ff.ExportJob(opts);
   exportJob.start();

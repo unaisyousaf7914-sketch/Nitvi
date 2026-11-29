@@ -355,9 +355,10 @@ export function init3D() {
   const addBtn = el('button', { class: 'primary', onclick: (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     contextMenu(r.left, r.bottom + 4, [
-      ...['cube', 'sphere', 'cylinder', 'cone', 'torus', 'plane', 'text'].map((t) => ({ label: SHAPES[t], action: () => addObject(t) })),
+      ...['cube', 'sphere', 'cylinder', 'cone', 'torus', 'pyramid', 'capsule', 'gem', 'hemisphere', 'ring3d', 'knot', 'heart3d', 'star3d', 'plane', 'text'].map((t) => ({ label: SHAPES[t], action: () => addObject(t) })),
       '-', { label: 'Sun light', action: () => addObject('sun') }, { label: 'Point light', action: () => addObject('point') },
-      '-', { label: 'Import model (.glb / .gltf / .obj)…', action: importModel }
+      '-', { label: 'Import model (.glb / .gltf / .obj)…', action: importModel },
+      { label: 'Get free 3D models online…', action: () => window.__openAssets && window.__openAssets('models', (p) => addObject('model', { name: p.split(/[\\/]/).pop(), params: { path: p } })) }
     ]);
   } }, '+ Add');
   const modeBtn = (m, label, key) => el('button', { class: 'mode toggle' + (m === mode ? ' active' : ''), 'data-mode': m, title: `${label} (${key})`, onclick: () => setMode(m) }, label);
