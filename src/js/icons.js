@@ -46,6 +46,16 @@ export const ICON = {
   grad: s('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/>'),
   cc: s('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M10.5 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6"/>'),
   nodes: s('<rect x="2" y="4" width="7" height="5" rx="1.2"/><rect x="15" y="4" width="7" height="5" rx="1.2"/><rect x="8.5" y="15" width="7" height="5" rx="1.2"/><path d="M9 6.5h6M5.5 9v3.5a2 2 0 0 0 2 2H10M18.5 9v3.5a2 2 0 0 1-2 2H14"/>'),
+  image: s('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/>'),
+  pointer: s('<path d="M5 3l14 7-6 2-2 6z"/>'),
+  type: s('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'),
+  square: s('<rect x="4" y="4" width="16" height="16" rx="3"/>'),
+  brush: s('<path d="M14.5 4.5 19.5 9.5 11 18l-5-5z"/><path d="M6 13c-2 0-3 1.5-3 3.5S2 20 2 20s3.5.5 5-1 1-3 1-3"/>'),
+  eraser: s('<path d="m7 20-4-4 10-10 7 7-7 7z"/><path d="M7 20h13M9 10l7 7"/>'),
+  drop: s('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
+  download: s('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/>'),
+  ruler: s('<rect x="2" y="8" width="20" height="8" rx="1.5" transform="rotate(-30 12 12)"/><path d="m7.5 13.5-1-1.7M10.5 11.8l-1.5-2.6M13.5 10l-1-1.7M16.5 8.3l-1.5-2.6"/>'),
+  cube: s('<path d="M12 2.5 3.5 7v10l8.5 4.5 8.5-4.5V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>'),
   sparkle: s('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" class="f"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/>'),
   send: s('<path d="M4 12l16-8-6 16-2.5-6.5z" class="f"/>'),
   note: s('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3" class="f"/><circle cx="17" cy="16" r="3" class="f"/>'),
@@ -65,4 +75,11 @@ export function applyIcons(root = document) {
     const label = e.dataset.label != null ? e.dataset.label : '';
     e.innerHTML = ICON[name] + (label ? `<span>${label}</span>` : '');
   });
+}
+
+export function icon(name) {
+  const sp = document.createElement('span');
+  sp.className = 'ico';
+  sp.innerHTML = ICON[name] || '';
+  return sp;
 }

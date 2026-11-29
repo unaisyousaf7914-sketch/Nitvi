@@ -16,6 +16,8 @@ import { initFx } from './fx.js';
 import { drawTrack, drawPlane } from './tracker.js';
 import { drawMaskOverlay, maskEditing } from './masks.js';
 import { initFusion } from './fusion.js';
+import { init3D } from './page3d.js';
+import { openLab, closeLab, labOpen } from './lab.js';
 import { subtitleMenu, addSubtitleAtPlayhead, importSubs, exportSubs } from './subtitles.js';
 import { openCourse, closeCourse, courseOpen } from './course.js';
 import { initEasy } from './easy.js';
@@ -239,7 +241,7 @@ function hideSource() {
 // ---------- pages ----------
 function setPage(p) {
   if (isRendering() && p !== 'deliver') { toast('Please wait for the render to finish'); return; }
-  if (document.body.classList.contains('easy') && ['fusion', 'color', 'audio'].includes(p)) { toast('That page is part of Pro mode. Switch with the Pro/Easy button at the top.'); return; }
+  if (document.body.classList.contains('easy') && ['fusion', '3d', 'color', 'audio'].includes(p)) { toast('That page is part of Pro mode. Switch with the Pro/Easy button at the top.'); return; }
   store.ui.page = p;
   const keep = ['easy', 'at-home'].filter((k) => document.body.classList.contains(k));
   document.body.className = ['page-' + p, store.ui.tool === 'blade' ? 'tool-blade' : '', ...keep].filter(Boolean).join(' ');
@@ -351,6 +353,21 @@ const homeHandlers = {
   open: () => openProject(),
   canResume: () => projectOpen,
   resume: () => hideHome()
+};
+
+window.__openPictureLab = () => openLab();
+window.__nitviImport = (paths) => importFiles(paths);
+window.__nitviProjectOpen = () => projectOpen && !homeOpen();
+window.__nitviMediaPath = (id) => { const m = store.media(id); return m && m.type === 'image' ? m.path : null; };
+window.__open3DLab = async () => {
+  if (!projectOpen) await createProject({ name: '3D Scene', width: 1920, height: 1080, fps: 30 });
+  if (!projectOpen) return;
+  hideHome();
+  setPage('3d');
+  if (!store.project.clips.some((c) => c.kind === 'scene3d')) {
+    const c = store.addGenerated('scene3d', store.ui.playhead, { duration: 6 });
+    store.ui.selection = new Set([c.id]); store.commit('new 3d scene'); store.emit('selection');
+  }
 };
 
 function goHome() {
@@ -481,6 +498,9 @@ const cmds = {
   'page:media': () => setPage('media'),
   'page:edit': () => setPage('edit'),
   'page:fusion': () => setPage('fusion'),
+  'page:3d': () => setPage('3d'),
+  pictureLab: () => openLab(),
+  lab3d: () => window.__open3DLab(),
   addSubtitle: addSubtitleAtPlayhead,
   importSubs: () => importSubs(),
   exportSubs: () => exportSubs(),
@@ -512,6 +532,7 @@ function setTool(t) {
 }
 
 function onKey(e) {
+  if (labOpen()) return;
   if (e.key === 'F1') { e.preventDefault(); guideOpen() ? closeGuide() : openGuide(); return; }
   if (e.key === 'F2') { e.preventDefault(); courseOpen() ? closeCourse() : openCourse(null, { setPage }); return; }
   if (guideOpen()) { if (e.key === 'Escape') closeGuide(); return; }
@@ -622,6 +643,7 @@ function boot() {
   initViewerDrag();
   initFx();
   initFusion();
+  init3D();
   window.__nitviImport = importFiles;
   window.__nitviPage = () => store.ui.page;
   window.__openCourse = (id) => openCourse(id, { setPage });

@@ -6,6 +6,7 @@ import { trackAt, pinCorners } from './tracker.js';
 import { gridLayers } from './multicam.js';
 import { maskFor } from './masks.js';
 import { drawParticles, defaultParticles } from './particles.js';
+import { render3D, sceneReady } from './three3d.js';
 
 function shadeHex(hex, f) {
   const n = parseInt(hex.slice(1), 16);
@@ -488,6 +489,12 @@ class Engine extends Emitter {
         layers.push(L);
         continue;
       }
+      if (c.kind === 'scene3d') {
+        L.source = render3D(c, key, lt, outW, outH);
+        L.version = true; L.sw = outW; L.sh = outH;
+        layers.push(L);
+        continue;
+      }
       if (c.kind === 'particles') {
         this.pcanvases = this.pcanvases || new Map();
         let cv = this.pcanvases.get(key);
@@ -602,6 +609,7 @@ class Engine extends Emitter {
         if (nested && depth < 4) waits.push(this.prepareFrame(c.in + (t - c.start), nested, prefix + c.id + '/', depth + 1));
         continue;
       }
+      if (c.kind === 'scene3d') { waits.push(sceneReady(c.scene)); continue; }
       if (c.kind === 'image') {
         const m = store.media(c.mediaId);
         if (m) { const img = this.image(m); if (!img.complete) waits.push(img.decode().catch(() => {})); }

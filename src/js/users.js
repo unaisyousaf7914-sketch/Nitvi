@@ -1,10 +1,18 @@
-// User profiles: Unais (with profile picture) and Barera (no picture).
+// User profiles. Work/Brand: Unais, Veezol. Personal: everyone else. Barera has no picture.
 import { $, el, mediaUrl, toast } from './util.js';
 
+const G = (a, b) => 'linear-gradient(135deg, ' + a + ', ' + b + ')';
 export const USERS = [
-  { id: 'unais', name: 'Unais', canHavePicture: true, color: 'linear-gradient(135deg, #ff7a3d, #ff3d6b 55%, #7b2ff7)' },
-  { id: 'barera', name: 'Barera', canHavePicture: false, color: 'linear-gradient(135deg, #b0389a, #7b2ff7)' }
+  { id: 'unais', name: 'Unais', type: 'work', canHavePicture: true, color: 'linear-gradient(135deg, #ff7a3d, #ff3d6b 55%, #7b2ff7)' },
+  { id: 'veezol', name: 'Veezol', type: 'work', canHavePicture: true, color: G('#ff3d6b', '#7b2ff7') },
+  { id: 'barera', name: 'Barera', type: 'personal', canHavePicture: false, color: G('#b0389a', '#7b2ff7') },
+  { id: 'rabbel', name: 'Rabbel', type: 'personal', canHavePicture: true, color: G('#ff7a3d', '#ff3d6b') },
+  { id: 'minsa', name: 'Minsa', type: 'personal', canHavePicture: true, color: G('#ff5aa0', '#a03df7') },
+  { id: 'eshaal', name: 'Eshaal', type: 'personal', canHavePicture: true, color: G('#ffa23d', '#ff3d8b') },
+  { id: 'ishmal', name: 'Ishmal', type: 'personal', canHavePicture: true, color: G('#7b2ff7', '#3d7bff') },
+  { id: 'ifraim', name: 'Ifraim', type: 'personal', canHavePicture: true, color: G('#ff3d6b', '#ff9a3d') }
 ];
+export const userTypeLabel = (u) => (u.type === 'work' ? 'Work / Brand' : 'Personal');
 
 const KEY = 'nitvi-user';
 let current = null;
@@ -71,7 +79,7 @@ export function showProfilePicker(onPick) {
     el('div', { class: 'profiles-inner' },
       el('img', { class: 'profiles-logo', src: 'icon.png' }),
       el('h1', {}, "Who's editing?"),
-      el('div', { class: 'profile-row' }, cards),
+      ...['work', 'personal'].map((t) => el('div', { class: 'profile-group' }, el('div', { class: 'profile-group-title' }, t === 'work' ? 'Work / Brand' : 'Personal'), el('div', { class: 'profile-row' + (t === 'personal' ? ' small-row' : '') }, cards.filter((x, i) => USERS[i].type === t)))),
       el('div', { class: 'muted small' }, 'Each person has their own projects list and greeting.')));
   root.style.display = 'grid';
 }

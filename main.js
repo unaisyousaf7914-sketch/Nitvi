@@ -150,6 +150,10 @@ function buildMenu() {
         { label: 'Media Page', click: cmd('page:media') },
         { label: 'Edit Page', click: cmd('page:edit') },
         { label: 'Fusion Page', click: cmd('page:fusion') },
+        { label: '3D Page', click: cmd('page:3d') },
+        { type: 'separator' },
+        { label: 'Picture Lab', accelerator: 'CmdOrCtrl+Shift+P', click: cmd('pictureLab') },
+        { label: '3D Modeling Lab', click: cmd('lab3d') },
         { label: 'Color Page', click: cmd('page:color') },
         { label: 'Audio Page', click: cmd('page:audio') },
         { label: 'Deliver Page', click: cmd('page:deliver') },
@@ -359,6 +363,39 @@ ipcMain.handle('project:open', async () => {
 ipcMain.handle('dialog:exportPath', async (_e, defName, ext) => {
   const r = await dialog.showSaveDialog(win, { title: 'Export', defaultPath: inDefault(defName), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
   return r.canceled ? null : r.filePath;
+});
+
+const picturesDir = () => { const d = path.join(defaultDir(), 'Pictures'); fs.mkdirSync(d, { recursive: true }); return d; };
+ipcMain.handle('lab:openImages', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Add Photos', defaultPath: defaultDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }] });
+  return r.canceled ? [] : r.filePaths;
+});
+ipcMain.handle('lab:export', async (_e, dataUrl, name, ext) => {
+  const safe = String(name || 'Picture').replace(/[<>:"/\\|?*]+/g, '_').slice(0, 80) || 'Picture';
+  let target = path.join(picturesDir(), safe + '.' + ext), i = 2;
+  while (fs.existsSync(target)) target = path.join(picturesDir(), safe + ' (' + i++ + ').' + ext);
+  fs.writeFileSync(target, Buffer.from(String(dataUrl).split(',')[1], 'base64'));
+  return target;
+});
+ipcMain.handle('lab:saveDesign', async (_e, json, current, name) => {
+  let target = current;
+  if (!target) {
+    const r = await dialog.showSaveDialog(win, { title: 'Save Design', defaultPath: path.join(picturesDir(), (name || 'Design') + '.nitvipic'), filters: [{ name: 'Nitvi design', extensions: ['nitvipic'] }] });
+    if (r.canceled) return null;
+    target = r.filePath;
+  }
+  fs.writeFileSync(target, json, 'utf8');
+  return target;
+});
+ipcMain.handle('lab:openDesign', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Open Design', defaultPath: picturesDir(), properties: ['openFile'], filters: [{ name: 'Nitvi design', extensions: ['nitvipic'] }] });
+  if (r.canceled) return null;
+  return { path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
+});
+
+ipcMain.handle('model:open', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Import 3D Model', defaultPath: defaultDir(), filters: [{ name: '3D models (Blender export)', extensions: ['glb', 'gltf', 'obj'] }], properties: ['openFile'] });
+  return r.canceled ? null : r.filePaths[0];
 });
 
 ipcMain.handle('subs:open', async () => {

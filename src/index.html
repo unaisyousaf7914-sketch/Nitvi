@@ -117,6 +117,19 @@
       <div id="fusionInspector" class="inspector"></div>
     </section>
 
+    <!-- ===== 3D ===== -->
+    <section id="v3dPanel" class="panel">
+      <div class="panel-head"><span>3D</span><span class="muted small">Left-drag orbit · Right-drag pan · Wheel zoom · G/R/S move/rotate/scale · I keyframe · 0 camera view</span></div>
+      <div id="tools3d" class="fu-toolbar"></div>
+      <div id="v3dWrap"><canvas id="v3dCanvas"></canvas>
+        <div id="v3dEmpty"><div><h3>No 3D scene yet</h3><p class="muted">A 3D scene is a clip on your timeline. Make one at the playhead, then add shapes, text, lights and imported models.</p><button id="v3dNew" class="primary">+ New 3D Scene</button></div></div>
+      </div>
+    </section>
+    <section id="props3dPanel" class="panel">
+      <div class="panel-head"><span>Properties</span></div>
+      <div id="props3d" class="inspector"></div>
+    </section>
+
     <!-- ===== SCOPES (Color) ===== -->
     <section id="scopesPanel" class="panel">
       <div class="panel-head">
@@ -216,6 +229,7 @@
     <button data-page="media" data-icon="media" data-label="Media"></button>
     <button data-page="edit" class="active" data-icon="edit" data-label="Edit"></button>
     <button data-page="fusion" data-icon="nodes" data-label="Fusion"></button>
+    <button data-page="3d" data-icon="cube" data-label="3D"></button>
     <button data-page="color" data-icon="color" data-label="Color"></button>
     <button data-page="audio" data-icon="audio" data-label="Audio"></button>
     <button data-page="deliver" data-icon="deliver" data-label="Deliver"></button>
@@ -226,6 +240,7 @@
   <div id="home"></div>
   <div id="guide"></div>
   <div id="course"></div>
+  <div id="lab"></div>
   <div id="toast"></div>
   <div id="modalRoot"></div>
   <div id="ctxMenu" class="ctx-menu"></div>

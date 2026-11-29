@@ -1,5 +1,6 @@
 // Project state, undo/redo history and all timeline editing operations.
 import { uid, deepClone, Emitter, clamp } from './util.js';
+import { defaultScene } from './three3d.js';
 import { defaultParticles } from './particles.js';
 
 export const ANIMATABLE = ['scale', 'x', 'y', 'rotation', 'rotX', 'rotY', 'opacity', 'volume'];
@@ -253,6 +254,7 @@ class Store extends Emitter {
     if (kind === 'title') c.title = Object.assign(defaultTitle(), extra.title || {});
     if (kind === 'solid') c.color = extra.color || '#1e3a5f';
     if (kind === 'particles') c.particles = extra.particles || defaultParticles(extra.ptype || 'snow');
+    if (kind === 'scene3d') c.scene = extra.scene || defaultScene();
     if (kind === 'audio') delete c.grade;
     return c;
   }
@@ -328,7 +330,7 @@ class Store extends Emitter {
     let track = vts[vts.length - 1];
     const busy = (t) => this.project.clips.some((c) => c.trackId === t.id && c.start < start + dur && c.start + c.duration > start);
     if (!track || track.locked || busy(track)) track = this.addTrack('video');
-    const name = kind === 'title' ? 'Title' : kind === 'solid' ? 'Solid Color' : kind === 'particles' ? 'Particles' : 'Adjustment';
+    const name = kind === 'title' ? 'Title' : kind === 'solid' ? 'Solid Color' : kind === 'particles' ? 'Particles' : kind === 'scene3d' ? '3D Scene' : 'Adjustment';
     const c = this.makeClip(kind, track.id, start, dur, { name, ...extra });
     this.project.clips.push(c);
     return c;
