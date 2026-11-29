@@ -160,11 +160,12 @@ const SECTIONS = [
 </ul>`
   },
   {
-    id: 'labs', title: 'Picture, Design and Animation Labs', icon: 'image', html: `
-<p>Open from <b>Home → Labs</b>. One layered canvas with three modes (switch at the top):</p>
+    id: 'labs', title: 'Picture, Design, Animation and Cartoon Labs', icon: 'image', html: `
+<p>Open from <b>Home → Labs</b>. One layered canvas with four modes (switch at the top):</p>
 <ul>
   <li><b>Picture</b>: 11 brushes, eraser ${k('E')}, fill ${k('G')}, 2D shapes ${k('U')} (50+ with settings, fills and effects), 3D shapes ${k('3')}, 3D doodle ${k('D')}, stickers, effects and lighting, crop ${k('C')}, picker ${k('I')}, magic background removal.</li>
   <li><b>Design</b>: templates for every format, photo frames, text styles, brand kit, smart guides.</li>
+  <li><b>Cartoon</b>: build characters (face, hair, clothes, pose, expression) that blink, talk and walk; animated backgrounds; speech bubbles and comic words; frame-by-frame flip-books with onion skin; cartoon effect for photos.</li>
   <li><b>Animation</b>: keyframes ${k('K')} and presets on a timeline; export MP4, see-through WebM or GIF.</li>
   <li>Photos from file, <b>Camera</b> (webcam) or <b>Online</b> (free photos). Canvas up to 16K.</li>
   <li>${k('Ctrl+Z')}/${k('Ctrl+Y')} undo/redo, History tab, ${k('Ctrl+S')} save design, ${k('Ctrl+E')} export, ${k('Space')} pan (play in Animation).</li>

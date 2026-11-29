@@ -159,6 +159,7 @@ function buildMenu() {
         { label: 'Picture Lab', accelerator: 'CmdOrCtrl+Shift+P', click: cmd('pictureLab') },
         { label: 'Design Lab', click: cmd('designLab') },
         { label: 'Animation Lab', click: cmd('animLab') },
+        { label: 'Cartoon Lab', click: cmd('cartoonLab') },
         { label: 'Project Maker', click: cmd('projectMaker') },
         { label: '3D Modeling Lab', click: cmd('lab3d') },
         { label: 'Color Page', click: cmd('page:color') },

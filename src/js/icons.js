@@ -67,6 +67,7 @@ export const ICON = {
   palette: s('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2" class="f"/><circle cx="10.5" cy="7" r="1.2" class="f"/><circle cx="15" cy="7.5" r="1.2" class="f"/>'),
   webcam: s('<path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.5-2h7L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.5"/>'),
   wand: s('<path d="m4 20 11-11M14 4v3M12.5 5.5h3M19 9v3M17.5 10.5h3"/><path d="m13 8 3 3"/>'),
+  cartoon: s('<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.6" class="f"/><circle cx="15" cy="10" r="1.6" class="f"/><path d="M7.5 14.5c2.5 3 6.5 3 9 0"/><path d="M5 6.5 3 4M19 6.5 21 4"/>'),
   cube: s('<path d="M12 2.5 3.5 7v10l8.5 4.5 8.5-4.5V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>'),
   sparkle: s('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" class="f"/><path d="M19 3v4M17 5h4M5 17v4M3 19h4"/>'),
   send: s('<path d="M4 12l16-8-6 16-2.5-6.5z" class="f"/>'),

@@ -7,6 +7,7 @@ import { ICON, icon } from './icons.js';
 import { currentUser } from './users.js';
 import { SHAPE_LIB, SHAPE_PARAMS, shapePath2D, shapeIcon, shapePicker } from './shapes.js';
 import { captureFromCamera } from './camera.js';
+import { drawCharacter, drawScene, cartoonize, defaultChar, randomChar, CHAR_PRESETS, OPTIONS as CHAR_OPTIONS, SKINS, HAIR_COLORS, SCENES } from './cartoon.js';
 
 const api = window.nitvi;
 const SIZES = [
@@ -54,7 +55,8 @@ const TEXT_STYLES = [
 const PALETTES = [['#ff7a3d', '#ff3d6b', '#7b2ff7', '#16121c', '#ffffff'], ['#0b132b', '#1c2541', '#3a506b', '#5bc0be', '#ffffff'], ['#f4f1de', '#e07a5f', '#3d405b', '#81b29a', '#f2cc8f'], ['#000000', '#14213d', '#fca311', '#e5e5e5', '#ffffff'], ['#ffbe0b', '#fb5607', '#ff006e', '#8338ec', '#3a86ff'], ['#2b2d42', '#8d99ae', '#edf2f4', '#ef233c', '#d90429']];
 const ANIM_PROPS = ['x', 'y', 'rot', 'scale', 'opacity', 'rx', 'ry', 'rz'];
 const EASES = { smooth: (u) => u * u * (3 - 2 * u), linear: (u) => u, in: (u) => u * u * u, out: (u) => 1 - (1 - u) ** 3, back: (u) => 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2, bounce: (u) => { const n = 7.5625, d = 2.75; if (u < 1 / d) return n * u * u; if (u < 2 / d) return n * (u -= 1.5 / d) * u + 0.75; if (u < 2.5 / d) return n * (u -= 2.25 / d) * u + 0.9375; return n * (u -= 2.625 / d) * u + 0.984375; }, hold: () => 0 };
-const MODES = { picture: { title: 'Picture Lab', icon: 'image' }, design: { title: 'Design Lab', icon: 'design' }, anim: { title: 'Animation Lab', icon: 'motion' } };
+const MODES = { picture: { title: 'Picture Lab', icon: 'image' }, design: { title: 'Design Lab', icon: 'design' }, anim: { title: 'Animation Lab', icon: 'motion' }, cartoon: { title: 'Cartoon Lab', icon: 'cartoon' } };
+const ANIM = () => mode === 'anim' || mode === 'cartoon';
 
 let mode = 'picture', doc = null, sel = null, tool = 'select', panel = null, open = false, zoom = 1, ox = 0, oy = 0, sideTab = 'layers';
 let hist = [], hpos = -1, file = null, shapeKind = 'rect', shape3d = 'cube', doodleSoft = true;
@@ -74,10 +76,11 @@ const fixDoc = (d) => { d.fx = d.fx || newDoc().fx; d.anim = d.anim || { duratio
 // ---------- history ----------
 function snapshot() {
   for (const l of doc.layers) if (l.type === 'paint') { const c = brushCanvases.get(l.id); if (c && c.__dirty) { l.data = c.toDataURL('image/png'); c.__dirty = false; } }
+  for (const l of doc.layers) if (l.type === 'flip') for (const fr of l.frames) { const c = brushCanvases.get(l.id + '#' + fr.id); if (c && c.__dirty) { fr.data = c.toDataURL('image/png'); c.__dirty = false; } }
   return JSON.stringify(doc);
 }
 function commit(label = 'Edit') {
-  if (mode === 'anim') autoKey();
+  if (ANIM()) autoKey();
   hist = hist.slice(0, hpos + 1);
   hist.push({ s: snapshot(), label });
   if (hist.length > 80) hist.shift();
@@ -183,6 +186,28 @@ function magic(l, src) {
   out.__id = id; magicCache.set(l.id, out);
   return out;
 }
+const toonCache = new Map();
+function toon(l, src) {
+  const t = l.toon;
+  if (!t || !t.on) return src;
+  const id = `${l.src}|${t.levels}|${t.lines}|${src.width || src.naturalWidth}|${(l.magic && l.magic.on) ? 'm' : ''}`;
+  let c = toonCache.get(l.id);
+  if (c && c.__id === id) return c;
+  c = cartoonize(src, t.levels, t.lines); c.__id = id; toonCache.set(l.id, c);
+  return c;
+}
+const flipIndex = (l) => (l.frames.length ? Math.floor(animT * (l.fps || 12) + 1e-6) % l.frames.length : 0);
+const flipFrame = (l) => l.frames[flipIndex(l)];
+function flipCanvas(l, fr) {
+  const key = l.id + '#' + fr.id;
+  let c = brushCanvases.get(key);
+  if (!c || c.width !== doc.w || c.height !== doc.h) {
+    c = document.createElement('canvas'); c.width = doc.w; c.height = doc.h;
+    brushCanvases.set(key, c);
+    if (fr.data) { const im = new Image(); im.onload = () => { c.getContext('2d').drawImage(im, 0, 0); draw(); }; im.src = fr.data; }
+  }
+  return c;
+}
 function paintCanvas(l) {
   let c = brushCanvases.get(l.id);
   if (!c || c.width !== doc.w || c.height !== doc.h) {
@@ -279,6 +304,7 @@ function drawLayer(x, l, scale) {
     x.shadowBlur = s.blur * scale; x.shadowOffsetX = s.x * scale; x.shadowOffsetY = s.y * scale;
   }
   if (l.type === 'paint') { x.drawImage(paintCanvas(l), 0, 0); x.restore(); return; }
+  if (l.type === 'flip') { const fr = flipFrame(l); if (fr) x.drawImage(flipCanvas(l, fr), 0, 0); x.restore(); return; }
   x.translate(l.x, l.y);
   x.rotate((l.rot * Math.PI) / 180);
   x.scale((l.flipX ? -1 : 1) * (l.scale ?? 1), (l.flipY ? -1 : 1) * (l.scale ?? 1));
@@ -287,7 +313,7 @@ function drawLayer(x, l, scale) {
     if (l.mask) { x.save(); x.clip(shapePath2D(l.mask, l.w, l.h, { radius: l.radius }), 'evenodd'); }
     else if (l.radius) { x.beginPath(); x.roundRect(-l.w / 2, -l.h / 2, l.w, l.h, l.radius); x.clip(); }
     if (ready(im)) {
-      const src = magic(l, keyed(l, im));
+      const src = toon(l, magic(l, keyed(l, im)));
       const c = l.crop || [0, 0, 1, 1];
       const sw = src.width || src.naturalWidth, sh = src.height || src.naturalHeight;
       if (l.mask) {
@@ -306,6 +332,10 @@ function drawLayer(x, l, scale) {
     }
   } else if (l.type === 'shape') {
     drawShape(x, l);
+  } else if (l.type === 'char') {
+    drawCharacter(x, Object.assign({ seed: l.seed || 0 }, l.char), l.w, l.h, animT);
+  } else if (l.type === 'scene') {
+    drawScene(x, l.scene, l.w, l.h, l.still ? 0 : animT);
   } else if (l.type === 'obj3d') {
     const c = obj3dCanvas(l);
     if (c) x.drawImage(c, -l.w / 2, -l.h / 2, l.w, l.h);
@@ -485,6 +515,12 @@ function draw() {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(full, 0, 0);
   const l = cur();
+  if (l && l.type === 'flip' && l.onion !== false && l.frames.length > 1 && !playing) {
+    const i = flipIndex(l), n = l.frames.length;
+    ctx.save(); ctx.globalAlpha = 0.28; ctx.filter = 'sepia(1) hue-rotate(-50deg) saturate(4)'; ctx.drawImage(flipCanvas(l, l.frames[(i - 1 + n) % n]), 0, 0);
+    if (n > 2) { ctx.globalAlpha = 0.16; ctx.filter = 'sepia(1) hue-rotate(160deg) saturate(4)'; ctx.drawImage(flipCanvas(l, l.frames[(i + 1) % n]), 0, 0); }
+    ctx.restore();
+  }
   if (l && l.type !== 'paint' && tool === 'select') {
     const s = l.scale ?? 1, w = l.w * s, h = l.h * s;
     ctx.save();
@@ -504,7 +540,7 @@ function draw() {
   if (doodlePts && doodlePts.length > 1) { ctx.save(); ctx.strokeStyle = '#7b2ff7'; ctx.lineWidth = 4 / zoom; ctx.lineJoin = 'round'; ctx.beginPath(); doodlePts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke(); ctx.restore(); }
   if (brushPos && (tool === 'brush' || tool === 'eraser')) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1 / zoom; ctx.beginPath(); ctx.arc(brushPos[0], brushPos[1], Math.max(1, brush.size / 2), 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(brushPos[0], brushPos[1], Math.max(1, brush.size / 2) + 1 / zoom, 0, Math.PI * 2); ctx.stroke(); }
   const z = $('#labZoom'); if (z) z.textContent = Math.round(zoom * 100) + '%';
-  if (mode === 'anim') drawTimeline();
+  if (ANIM()) drawTimeline();
 }
 const handlePts = (w, h) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
 
@@ -517,7 +553,7 @@ function fit() {
 
 // ---------- brushes ----------
 function stroke(l, a, b, pressure = 1) {
-  const c = l.id === '__prev' ? brushCanvases.get('__prev') : paintCanvas(l), x = c.getContext('2d');
+  const c = l.id === '__prev' ? brushCanvases.get('__prev') : l.type === 'flip' ? flipCanvas(l, flipFrame(l)) : paintCanvas(l), x = c.getContext('2d');
   const t = tool === 'eraser' ? 'eraser' : brush.type, s = brush.size * pressure;
   x.save();
   x.globalCompositeOperation = t === 'eraser' ? 'destination-out' : t === 'highlighter' || t === 'watercolor' ? 'multiply' : 'source-over';
@@ -608,7 +644,7 @@ const toLocal = (l, p) => { const a = (-l.rot * Math.PI) / 180, dx = p[0] - l.x,
 function hit(p) {
   for (let i = doc.layers.length - 1; i >= 0; i--) {
     const l = doc.layers[i];
-    if (!l.visible || l.locked || l.type === 'paint') continue;
+    if (!l.visible || l.locked || l.type === 'paint' || l.type === 'flip') continue;
     const [u, v] = toLocal(l, p), s = l.scale ?? 1;
     if (Math.abs(u) <= (l.w * s) / 2 && Math.abs(v) <= (l.h * s) / 2) return l;
   }
@@ -616,6 +652,7 @@ function hit(p) {
 }
 function paintLayer(name) {
   let l = cur();
+  if (l && l.type === 'flip') return l;
   if (!l || l.type !== 'paint') {
     l = baseLayer('paint', { name: name || (BRUSHES[brush.type] ? BRUSHES[brush.type].label : 'Brush') + ' ' + (doc.layers.filter((x) => x.type === 'paint').length + 1) });
     doc.layers.push(l); sel = l.id; renderLayers(); renderSide();
@@ -785,6 +822,45 @@ function addFrame(kind) {
   const d = Math.min(doc.w, doc.h) * 0.5;
   add(baseLayer('image', { name: 'Photo frame', src: null, mask: kind, w: kind === 'rect' ? d * 1.4 : d, h: d, radius: kind === 'rect' ? 24 : 0, frameW: 0, frameColor: '#ffffff', key: { on: false, color: '#00ff00', tol: 30, soft: 10 }, magic: { on: false, tol: 30, feather: 2 } }), 'Add frame');
   toast('Drop a photo onto the frame, or pick one in Properties. Ctrl+drag moves the photo inside.');
+}
+function addCharacter(preset, extra = {}) {
+  const ch = preset === 'Random' ? randomChar() : defaultChar(preset);
+  const h = doc.h * 0.62;
+  add(baseLayer('char', Object.assign({ name: preset === 'Random' ? 'Character' : preset, char: ch, seed: Math.random() * 3, w: h * 0.62, h, y: doc.h * 0.62 }, extra)), 'Add character');
+}
+function addScene(kind) {
+  const ex = doc.layers.find((l) => l.type === 'scene');
+  if (ex) { ex.scene = kind; ex.name = SCENES[kind]; commit('Background'); refreshAll(); return; }
+  const l = baseLayer('scene', { name: SCENES[kind], scene: kind, w: doc.w, h: doc.h, locked: true });
+  doc.layers.unshift(l); sel = null; commit('Add background'); refreshAll();
+}
+function addFlip() {
+  const l = baseLayer('flip', { name: 'Flip-book ' + (doc.layers.filter((x) => x.type === 'flip').length + 1), frames: [{ id: uid('fr'), data: null }], fps: 12, onion: true });
+  add(l, 'Add flip-book');
+  brush.type = 'marker'; brush.size = Math.max(6, Math.round(doc.h / 120)); brush.color = '#2b1d2e';
+  setTool('brush');
+  toast('Draw frame 1, then click + Frame and draw the next one. The faint red copy is the previous frame (onion skin).', 6000);
+}
+function flipGo(l, i) { setTime(((i + l.frames.length) % l.frames.length) / (l.fps || 12) + 0.0001); renderProps(); }
+function flipAdd(l, copy) {
+  snapshot();
+  const i = flipIndex(l), fr = { id: uid('fr'), data: copy ? l.frames[i].data || null : null };
+  if (copy) { const c = brushCanvases.get(l.id + '#' + l.frames[i].id); if (c) fr.data = c.toDataURL('image/png'); }
+  l.frames.splice(i + 1, 0, fr);
+  const need = l.frames.length / (l.fps || 12);
+  if (doc.anim.duration < need) { doc.anim.duration = Math.ceil(need * 2) / 2; refreshDur(); }
+  commit(copy ? 'Copy frame' : 'Add frame'); flipGo(l, i + 1); renderLayers();
+}
+function flipDelete(l) {
+  if (l.frames.length < 2) { toast('A flip-book needs at least one frame'); return; }
+  const i = flipIndex(l); l.frames.splice(i, 1); commit('Delete frame'); flipGo(l, Math.min(i, l.frames.length - 1)); renderLayers(); draw();
+}
+const COMIC = { 'POW!': ['#ffe14d', '#e74c3c'], 'BOOM!': ['#ff7a3d', '#ffe14d'], 'WOW!': ['#7df9ff', '#7b2ff7'], 'ZAP!': ['#fff36b', '#3498db'], 'BAM!': ['#ff3d6b', '#ffe14d'], 'OOPS!': ['#a8e6a1', '#e67e22'], 'LOL': ['#ffffff', '#ff3d6b'], 'YAY!': ['#ffd1f0', '#9b59b6'] };
+function addComic(word) {
+  const [fill, edge] = COMIC[word];
+  const s = Math.min(doc.w, doc.h) * 0.3, cx = doc.w * (0.3 + Math.random() * 0.4), cy = doc.h * (0.25 + Math.random() * 0.2);
+  doc.layers.push(baseLayer('shape', { name: word + ' burst', shape: 'burst', sp: { points: 18, inner: 0.72 }, x: cx, y: cy, w: s * 1.5, h: s, rot: -8, color: fill, color2: fill, fillType: 'solid', fill: true, strokeW: Math.max(4, s * 0.035), strokeColor: '#2b1d2e', sfx: { sticker: true }, shadow: { on: true, color: '#000000', blur: 18, x: 0, y: 10, alpha: 0.35 } }));
+  addText({ name: word, text: word, x: cx, y: cy, rot: -8, font: 'Impact', bold: false, size: Math.round(s * 0.32), color: edge, color2: edge, gradient: false, stroke: true, strokeW: Math.max(2, s * 0.025), strokeColor: '#2b1d2e', shadow: { on: false, color: '#000', blur: 0, x: 0, y: 0, alpha: 0 } });
 }
 function addSticker(ch) {
   add(baseLayer('text', { name: 'Sticker ' + ch, text: ch, font: 'Segoe UI Emoji', size: Math.round(Math.min(doc.w, doc.h) * 0.18), bold: false, italic: false, align: 'center', color: '#ffffff', color2: '#fff', gradient: false, stroke: false, strokeW: 0, strokeColor: '#000', spacing: 0, lineHeight: 1, box: false, boxColor: '#000', shadow: { on: true, color: '#000000', blur: 14, x: 0, y: 6, alpha: 0.4 } }), 'Add sticker');
@@ -1063,7 +1139,7 @@ async function exportAnimation(fmt) {
   try {
     await api.animBegin();
     for (let i = 0; i < n; i++) {
-      evalAt(i / fps);
+      animT = i / fps; evalAt(animT);
       x.clearRect(0, 0, W, H);
       if (fmt === 'mp4' && doc.bg.type === 'transparent') { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); }
       renderDoc(x);
@@ -1138,7 +1214,7 @@ function thumb(l) {
   const k = Math.min(52 / doc.w, 36 / doc.h);
   x.fillStyle = '#2a2730'; x.fillRect(0, 0, 52, 36);
   x.save(); x.translate((52 - doc.w * k) / 2, (36 - doc.h * k) / 2); x.scale(k, k);
-  if (l.type === 'paint' || !l.visible) { try { drawLayer(x, Object.assign({}, l, { visible: true }), k); } catch (e) {} }
+  if (l.type === 'paint' || l.type === 'flip' || l.type === 'scene' || !l.visible) { try { drawLayer(x, Object.assign({}, l, { visible: true }), k); } catch (e) {} }
   else {
     // frame the layer itself so small layers are visible
     if (l.type === 'text') { const m = textMetrics(l, x); l.w = m.w; l.h = m.h; }
@@ -1165,7 +1241,7 @@ function renderLayers() {
   [...doc.layers].reverse().forEach((l) => {
     const eye = el('button', { class: 'lab-ib' + (l.visible ? '' : ' off'), title: l.visible ? 'Hide' : 'Show', html: l.visible ? ICON.eye : ICON.eyeOff, onclick: (e) => { e.stopPropagation(); l.visible = !l.visible; commit(l.visible ? 'Show' : 'Hide'); renderLayers(); draw(); } });
     const lock = el('button', { class: 'lab-ib lock' + (l.locked ? ' on' : ''), title: l.locked ? 'Unlock' : 'Lock', html: l.locked ? ICON.lock : ICON.unlock, onclick: (e) => { e.stopPropagation(); l.locked = !l.locked; commit(l.locked ? 'Lock' : 'Unlock'); renderLayers(); } });
-    const kind = { text: 'Text', image: l.mask ? 'Frame' : 'Photo', shape: 'Shape', paint: 'Brush', obj3d: '3D' }[l.type];
+    const kind = { text: 'Text', image: l.mask ? 'Frame' : 'Photo', shape: 'Shape', paint: 'Brush', obj3d: '3D', char: 'Character', scene: 'Background', flip: 'Flip-book · ' + (l.frames ? l.frames.length : 0) + ' frames' }[l.type];
     const animated = Object.values(l.keys || {}).some((k) => k.length);
     const sub = [kind, l.blend !== 'normal' ? l.blend : null, l.opacity < 1 ? Math.round(l.opacity * 100) + '%' : null, animated ? '◆ animated' : null].filter(Boolean).join(' · ');
     const row = el('div', { class: 'lab-layer' + (l.id === sel ? ' sel' : '') + (l.visible ? '' : ' hidden') + (l.locked ? ' locked' : ''), draggable: 'true', onclick: () => { sel = l.id; panel = null; if (!['brush', 'eraser', 'fill'].includes(tool)) setTool('select'); renderLayers(); renderSide(); draw(); } },
@@ -1296,6 +1372,7 @@ function panelContent() {
       f.light.on ? num('Strength', () => f.light.amount, (v) => (f.light.amount = v), 0, 1, 0.01) : null,
       el('div', { class: 'muted small' }, 'Lighting also moves the light on your 3D objects.')));
   }
+  if (panel === 'cartoon') out.push(...cartoonPanel());
   if (panel === 'brand') {
     const b = brand();
     out.push(sec('Brand kit · ' + currentUser().name,
@@ -1307,6 +1384,64 @@ function panelContent() {
       el('div', { class: 'muted small' }, 'Your colors show up as swatches next to every color picker.')));
   }
   return out;
+}
+function charPreview(ch, size = 64) {
+  const c = el('canvas', { width: size, height: size });
+  const x = c.getContext('2d'); x.translate(size / 2, size * 0.56); drawCharacter(x, Object.assign({}, ch, { blink: false, talk: false, idle: false }), size * 0.5, size * 0.84, 0);
+  return c;
+}
+function scenePreview(kind) {
+  const c = el('canvas', { width: 96, height: 54 });
+  const x = c.getContext('2d'); x.translate(48, 27); drawScene(x, kind, 96, 54, 0);
+  return c;
+}
+function cartoonPanel() {
+  return [
+    sec('Characters', grid('chars', [...Object.keys(CHAR_PRESETS), 'Random'].map((n) => el('button', { class: 'lab-tile chartile', onclick: () => addCharacter(n) }, n === 'Random' ? el('span', { class: 'dice' }, '🎲') : charPreview(defaultChar(n)), el('span', {}, n)))),
+      el('div', { class: 'muted small' }, 'Add a character, then change face, hair, clothes, pose and expression on the right. Characters blink and breathe by themselves; turn on Talking for a speaking mouth.')),
+    sec('Backgrounds', grid('scenes', Object.entries(SCENES).map(([k, n]) => el('button', { class: 'lab-tile scenetile', onclick: () => addScene(k) }, scenePreview(k), el('span', {}, n))))),
+    sec('Speech & comic words', el('div', { class: 'lab-btns' },
+      el('button', { onclick: () => addShape('speechRound', { x: doc.w * 0.68, y: doc.h * 0.25, w: doc.w * 0.3, h: doc.h * 0.26, color: '#ffffff', fillType: 'solid', strokeW: Math.max(3, doc.h * 0.006), strokeColor: '#2b1d2e' }) }, '💬 Speech bubble'),
+      el('button', { onclick: () => addShape('thought', { x: doc.w * 0.7, y: doc.h * 0.22, w: doc.w * 0.28, h: doc.h * 0.26, color: '#ffffff', fillType: 'solid', strokeW: Math.max(3, doc.h * 0.006), strokeColor: '#2b1d2e' }) }, '💭 Thought'),
+      el('button', { onclick: () => addText({ x: doc.w * 0.68, y: doc.h * 0.24, text: 'Hello!', font: 'Comic Sans MS', bold: true, color: '#2b1d2e', stroke: false, size: Math.round(doc.h * 0.06), shadow: { on: false, color: '#000', blur: 0, x: 0, y: 0, alpha: 0 } }) }, 'Aa Comic text')),
+      grid('comics', Object.keys(COMIC).map((w2) => el('button', { class: 'lab-tile comic', style: { color: COMIC[w2][1], background: COMIC[w2][0] }, onclick: () => addComic(w2) }, w2)))),
+    sec('Frame-by-frame', el('button', { class: 'primary', onclick: addFlip }, '✎ New flip-book layer'),
+      el('div', { class: 'muted small' }, 'Hand-drawn animation like a flip-book: draw each frame with the brushes, with onion skin to see the previous drawing.'))
+  ];
+}
+function charProps(l) {
+  const ch = l.char;
+  const opt = (label, key, list) => select(label, list.map((v) => [v, v[0].toUpperCase() + v.slice(1)]), () => ch[key], (v) => (ch[key] = v));
+  const sw = (label, key, list) => el('div', { class: 'lab-f' }, el('label', {}, label), el('div', { class: 'lab-colrow' }, (() => { const ci = el('input', { type: 'color', value: ch[key] }); ci.addEventListener('input', () => { ch[key] = ci.value; draw(); }); ci.addEventListener('change', () => { commit(label); renderLayers(); }); return ci; })(),
+    el('div', { class: 'lab-swatches' }, list.map((v) => el('button', { class: 'sw', title: v, style: { background: v }, onclick: () => { ch[key] = v; commit(label); renderProps(); renderLayers(); draw(); } })))));
+  const tog = (label, key) => check(label, () => ch[key], (v) => (ch[key] = v));
+  return [
+    sec('Character', el('div', { class: 'char-hero' }, charPreview(ch, 120), el('div', { class: 'char-hero-btns' },
+      el('button', { onclick: () => { const keep = { blink: ch.blink, idle: ch.idle, talk: ch.talk, walk: ch.walk }; l.char = Object.assign(randomChar(), keep); commit('Randomize'); refreshAll(); } }, '🎲 Randomize'),
+      el('button', { onclick: () => { ch.look = ((ch.look || 0) + 2) % 3 - 1; commit('Look'); draw(); renderProps(); } }, '👀 Look ' + ['left', 'ahead', 'right'][(ch.look || 0) + 1]),
+      el('button', { onclick: () => { l.flipX = !l.flipX; commit('Flip'); draw(); } }, '⇋ Face other way'))),
+      grid('expr', CHAR_OPTIONS.expression.map((e) => el('button', { class: 'lab-tile mini2' + (ch.expression === e ? ' active' : ''), onclick: () => { ch.expression = e; commit('Expression'); renderProps(); renderLayers(); draw(); } }, e[0].toUpperCase() + e.slice(1))))),
+    sec('Face & hair', opt('Head', 'head', CHAR_OPTIONS.head), sw('Skin', 'skin', SKINS), opt('Eyes', 'eyes', CHAR_OPTIONS.eyes), opt('Hair', 'hair', CHAR_OPTIONS.hair), sw('Hair color', 'hairColor', HAIR_COLORS),
+      el('div', { class: 'lab-checks' }, tog('Glasses', 'glasses'), tog('Beard', 'beard'), tog('Blush', 'blush'))),
+    sec('Clothes', opt('Outfit', 'body', CHAR_OPTIONS.body), sw('Top', 'shirt', ['#3498db', '#e74c3c', '#2ecc71', '#f1c40f', '#9b59b6', '#ff6fa5', '#ffffff', '#2c3e50']), sw('Bottom', 'pants', ['#34495e', '#2c3e50', '#7b2ff7', '#8e6e53', '#16a085', '#c0392b']), sw('Shoes', 'shoes', ['#e74c3c', '#ffffff', '#2c3e50', '#f1c40f', '#3498db']),
+      opt('Hat', 'hat', CHAR_OPTIONS.hat), ch.hat !== 'none' ? sw('Hat color', 'hatColor', ['#2c3e50', '#e74c3c', '#3498db', '#ff3d6b', '#2ecc71', '#f1c40f']) : null),
+    sec('Pose & acting', grid('poses', CHAR_OPTIONS.pose.map((p) => el('button', { class: 'lab-tile posetile' + (ch.pose === p ? ' active' : ''), onclick: () => { ch.pose = p; commit('Pose'); renderProps(); renderLayers(); draw(); } }, charPreview(Object.assign({}, ch, { pose: p }), 56), el('span', {}, p[0].toUpperCase() + p.slice(1))))),
+      el('div', { class: 'lab-checks' }, tog('Talking', 'talk'), tog('Blinking', 'blink'), tog('Breathing', 'idle'), tog('Walking', 'walk')),
+      el('div', { class: 'muted small' }, 'Talking moves the mouth like speech while the animation plays. For a walk across the screen, turn on Walking and use the Fly in preset, or key X at two times.'))
+  ];
+}
+function flipProps(l) {
+  const i = flipIndex(l);
+  const fpsSel = el('select', {}, [6, 8, 12, 15, 24].map((v) => el('option', { value: v }, v + ' fps'))); fpsSel.value = l.fps || 12;
+  fpsSel.addEventListener('change', () => { l.fps = +fpsSel.value; commit('Frame rate'); renderProps(); draw(); });
+  return [sec('Flip-book', el('div', { class: 'flip-counter' }, el('b', {}, `Frame ${i + 1}`), el('span', { class: 'muted' }, ` of ${l.frames.length}`)),
+    el('div', { class: 'lab-btns' }, el('button', { title: 'Previous frame (,)', onclick: () => flipGo(l, i - 1) }, '◀ Prev'), el('button', { title: 'Next frame (.)', onclick: () => flipGo(l, i + 1) }, 'Next ▶')),
+    el('div', { class: 'lab-btns' }, el('button', { class: 'primary', onclick: () => flipAdd(l, false) }, '+ Frame'), el('button', { onclick: () => flipAdd(l, true) }, '⧉ Copy frame'), el('button', { onclick: () => flipDelete(l) }, '✕ Delete')),
+    el('div', { class: 'flip-strip' }, l.frames.map((fr, k) => { const t = el('canvas', { width: 48, height: 27, class: 'flip-thumb' + (k === i ? ' on' : ''), title: 'Frame ' + (k + 1) }); const cx = t.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 48, 27); const src = brushCanvases.get(l.id + '#' + fr.id); if (src) cx.drawImage(src, 0, 0, 48, 27); else if (fr.data) { const im = new Image(); im.onload = () => cx.drawImage(im, 0, 0, 48, 27); im.src = fr.data; } t.addEventListener('click', () => flipGo(l, k)); return t; })),
+    el('div', { class: 'lab-f' }, el('label', {}, 'Speed'), fpsSel),
+    check('Onion skin (see the frames before/after)', () => l.onion !== false, (v) => (l.onion = v)),
+    el('button', { onclick: () => setTool('brush') }, '✎ Draw on this frame'),
+    el('div', { class: 'muted small' }, 'Tip: draw a bouncing ball over 8 frames, then press Space to play it. 12 fps is the classic cartoon speed.'))];
 }
 function renderProps(soft) {
   if (!propsEl) return;
@@ -1429,8 +1564,13 @@ function renderProps(soft) {
       k.on ? num('Tolerance', () => k.tol, (v) => (k.tol = v), 0, 100) : null,
       k.on ? num('Softness', () => k.soft, (v) => (k.soft = v), 0, 60) : null));
   }
+  if (l.type === 'char') propsEl.append(...charProps(l));
+  if (l.type === 'flip') propsEl.append(...flipProps(l));
+  if (l.type === 'scene') propsEl.append(sec('Background', grid('scenes', Object.entries(SCENES).map(([k, n]) => el('button', { class: 'lab-tile scenetile' + (l.scene === k ? ' active' : ''), onclick: () => { l.scene = k; l.name = n; commit('Background'); refreshAll(); } }, scenePreview(k), el('span', {}, n)))),
+    check('Still (no moving clouds, waves or stars)', () => l.still, (v) => (l.still = v)), el('div', { class: 'muted small' }, 'Backgrounds are locked so you can click the characters on top. Unlock with the lock icon in Layers.')));
+  if (l.type === 'image' && l.src) { const t = l.toon || (l.toon = { on: false, levels: 6, lines: 0.6 }); propsEl.append(sec('Cartoon effect', check('Turn this photo into a cartoon', () => t.on, (v) => { t.on = v; toonCache.delete(l.id); }), t.on ? num('Colors', () => t.levels, (v) => (t.levels = v), 2, 12) : null, t.on ? num('Ink lines', () => t.lines, (v) => (t.lines = v), 0, 1, 0.01) : null)); }
   if (l.type === 'paint') propsEl.append(sec('Brush layer', el('div', { class: 'lab-btns' }, el('button', { onclick: () => setTool('brush') }, '✎ Paint here'), el('button', { onclick: () => { const c = paintCanvas(l); c.getContext('2d').clearRect(0, 0, c.width, c.height); c.__dirty = true; commit('Clear layer'); draw(); renderLayers(); } }, 'Clear'))));
-  if (l.type !== 'paint') {
+  if (l.type !== 'paint' && l.type !== 'flip' && l.type !== 'scene') {
     propsEl.append(sec('Position & size',
       el('div', { class: 'lab-f' }, el('label', {}, 'Name'), name),
       num('X', () => Math.round(l.x), (v) => (l.x = v), -doc.w, doc.w * 2),
@@ -1452,7 +1592,7 @@ function renderProps(soft) {
     s.on ? num('Offset X', () => s.x, (v) => (s.x = v), -120, 120) : null,
     s.on ? num('Offset Y', () => s.y, (v) => (s.y = v), -120, 120) : null,
     s.on ? num('Strength', () => s.alpha, (v) => (s.alpha = v), 0, 1, 0.01) : null));
-  if (mode === 'anim') propsEl.append(sec('Animate this layer', grid('presets', Object.keys(PRESETS).map((n) => el('button', { class: 'lab-tile mini2', onclick: () => applyPreset(n) }, n))),
+  if (ANIM()) propsEl.append(sec('Animate this layer', grid('presets', Object.keys(PRESETS).map((n) => el('button', { class: 'lab-tile mini2', onclick: () => applyPreset(n) }, n))),
     el('div', { class: 'muted small' }, 'Presets start at the current time. After adding a keyframe, any change you make at another time is recorded automatically.')));
 }
 function refreshAll() { renderTitle(); renderSide(); draw(); }
@@ -1490,7 +1630,7 @@ function build() {
         el('button', { onclick: resizeDoc }, 'Canvas'),
         el('button', { class: 'primary', onclick: (e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          const anim = mode === 'anim';
+          const anim = ANIM();
           contextMenu(r.left, r.bottom + 4, [
             ...(anim ? [{ label: 'Export video (MP4)', action: () => exportAnimation('mp4') }, { label: 'Export see-through video (WebM)', action: () => exportAnimation('webm') }, { label: 'Export animated GIF', action: () => exportAnimation('gif') }, '-'] : []),
             { label: anim ? 'Export current frame as PNG' : 'Export PNG (keeps see-through)', action: () => exportImage('png') },
@@ -1512,6 +1652,7 @@ function build() {
         tb('crop', 'crop', 'Crop', 'C'), tb('picker', 'drop', 'Picker', 'I'),
         ab('image', 'Photo', importImages, 'Add photos (Ctrl+I)'), ab('webcam', 'Camera', cameraPhoto, 'Take a photo with your camera'),
         ab('download', 'Online', () => window.__openAssets && window.__openAssets('images', (p) => addImages([p])), 'Free photos & 3D models online'),
+        pb('cartoon', 'cartoon', 'Cartoon'),
         pb('brand', 'palette', 'Brand kit')),
       el('div', { class: 'lab-center' },
         el('div', { id: 'labWrap', class: 'lab-stage' }, el('canvas', { id: 'labStage' }),
@@ -1573,25 +1714,25 @@ function onKey(e) {
   if (ctrl && k === 'o') { eat(); openDesign(); return; }
   if (ctrl && k === 'd') { eat(); duplicate(); return; }
   if (ctrl && k === 'i') { eat(); importImages(); return; }
-  if (ctrl && k === 'e') { eat(); mode === 'anim' ? exportAnimation('mp4') : exportImage('png'); return; }
+  if (ctrl && k === 'e') { eat(); ANIM() ? exportAnimation('mp4') : exportImage('png'); return; }
   if (ctrl && (k === '=' || k === '+')) { eat(); zoomBy(1.25); return; }
   if (ctrl && k === '-') { eat(); zoomBy(1 / 1.25); return; }
   if (ctrl && k === '0') { eat(); fit(); return; }
   e.stopImmediatePropagation();
   if (typing) return;
-  if (e.code === 'Space') { e.preventDefault(); if (mode === 'anim' && !drag) { togglePlay(); return; } space = true; return; }
+  if (e.code === 'Space') { e.preventDefault(); if (ANIM() && !drag) { togglePlay(); return; } space = true; return; }
   if (e.key === 'Escape') { if (cropRect || doodlePts) { cropRect = null; doodlePts = null; draw(); return; } if (tool !== 'select' || panel) { panel = null; setTool('select'); } else if (sel) { sel = null; refreshAll(); } else closeLab(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { remove(); return; }
   if (e.key === 'Enter' && tool === 'crop' && cropRect) { applyCrop(); return; }
   const l = cur();
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (arrows[e.key] && l && l.type !== 'paint') { e.preventDefault(); const s = e.shiftKey ? 10 : 1; l.x += arrows[e.key][0] * s; l.y += arrows[e.key][1] * s; draw(); renderProps(true); clearTimeout(nudgeT); nudgeT = setTimeout(() => commit('Nudge'), 400); return; }
-  if (mode === 'anim' && (e.key === ',' || e.key === '.')) { setTime(animT + (e.key === '.' ? 1 : -1) / doc.anim.fps); return; }
+  if (ANIM() && (e.key === ',' || e.key === '.')) { setTime(animT + (e.key === '.' ? 1 : -1) / doc.anim.fps); return; }
   if (ctrl) return;
   const map = { v: 'select', t: 'text', u: 'shape', b: 'brush', e: 'eraser', g: 'fill', c: 'crop', d: 'doodle', 3: 'shape3d' };
   if (map[k]) { setTool(map[k]); return; }
   if (k === 'i') { prevTool = tool; pickTarget = null; setTool('picker'); return; }
-  if (k === 'k' && mode === 'anim') { keyAll(); return; }
+  if (k === 'k' && ANIM()) { keyAll(); return; }
   if (k === '[') { brush.size = Math.max(1, brush.size - (brush.size > 20 ? 5 : 1)); renderProps(true); draw(); }
   if (k === ']') { brush.size = Math.min(400, brush.size + (brush.size >= 20 ? 5 : 1)); renderProps(true); draw(); }
   if (k === '0') fit();
@@ -1607,6 +1748,18 @@ function loadModeDoc() {
     doc = newDoc();
     if (mode === 'picture') TEMPLATES['YouTube thumbnail'].build();
     if (mode === 'design') { doc = newDoc(1080, 1080); TEMPLATES['Instagram post'].build(); }
+    if (mode === 'cartoon') {
+      doc = newDoc(1920, 1080);
+      doc.anim.duration = 6;
+      doc.layers.push(baseLayer('scene', { name: SCENES.park, scene: 'park', w: 1920, h: 1080, locked: true }));
+      const kid = baseLayer('char', { name: 'Boy', char: Object.assign(defaultChar('Boy'), { talk: true }), w: 410, h: 660, x: 620, y: 690, seed: 0.4 });
+      const girl = baseLayer('char', { name: 'Girl', char: defaultChar('Girl'), w: 410, h: 660, x: 1280, y: 700, seed: 1.7, flipX: true });
+      doc.layers.push(kid, girl);
+      doc.layers.push(baseLayer('shape', { name: 'Speech bubble', shape: 'speechRound', x: 860, y: 250, w: 560, h: 260, color: '#ffffff', color2: '#ffffff', fillType: 'solid', fill: true, strokeW: 6, strokeColor: '#2b1d2e', gradient: false, gradAngle: 0, radius: 0, points: 5 }));
+      doc.layers.push(baseLayer('text', { name: 'Speech', text: 'Hi! Welcome to\nmy cartoon!', x: 860, y: 232, font: 'Comic Sans MS', size: 54, bold: true, italic: false, align: 'center', color: '#2b1d2e', color2: '#2b1d2e', gradient: false, gradAngle: 90, stroke: false, strokeW: 0, strokeColor: '#000', spacing: 0, lineHeight: 1.1, box: false, boxColor: '#000' }));
+      for (const [p, tt, v, e] of PRESETS['Pop in'](doc.layers[3], 0.3)) setKey(doc.layers[3], p, tt, v, e);
+      for (const [p, tt, v, e] of PRESETS['Fade in'](doc.layers[4], 0.6)) setKey(doc.layers[4], p, tt, v, e);
+    }
     if (mode === 'anim') {
       doc = newDoc(1920, 1080);
       doc.bg = { type: 'gradient', color: '#16121c', color2: '#3a1450', angle: 120 };
@@ -1629,14 +1782,15 @@ function switchMode(m) {
   mode = m; sel = null; panel = null;
   loadModeDoc();
   animT = 0; evalAt(0);
-  $('#lab').classList.toggle('anim', mode === 'anim');
+  $('#lab').classList.toggle('anim', ANIM());
   $('#labModeTitle').textContent = MODES[mode].title;
   $('#labModeIcon').innerHTML = ICON[MODES[mode].icon] || '';
   document.querySelectorAll('#labModes button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   refreshDur(); refreshFps();
   if (mode === 'design') { panel = 'templates'; }
+  if (mode === 'cartoon') { panel = 'cartoon'; }
   setTool('select');
-  if (mode === 'design') { panel = 'templates'; setTool('select'); panel = 'templates'; document.querySelectorAll('#labTools [data-panel]').forEach((b) => b.classList.toggle('active', b.dataset.panel === panel)); renderProps(); }
+  if (mode === 'design' || mode === 'cartoon') { const pn = mode === 'design' ? 'templates' : 'cartoon'; panel = pn; setTool('select'); panel = pn; document.querySelectorAll('#labTools [data-panel]').forEach((b) => b.classList.toggle('active', b.dataset.panel === panel)); renderProps(); }
   requestAnimationFrame(() => { refreshAll(); fit(); });
 }
 
@@ -1658,4 +1812,4 @@ export function closeLab() {
 }
 export const labOpen = () => open;
 // for self-tests
-export const __lab = { get doc() { return doc; }, get mode() { return mode; }, addText, addShape, add3D, addImages, addFrame, addSticker, exportImage, exportAnimation, useTemplate, setTool, setPanel, applyPreset, setTime, keyAll, select: (id) => { sel = id; refreshAll(); }, bucket, stroke: (pts) => { setTool('brush'); const l = paintLayer(); for (let i = 1; i < pts.length; i++) stroke(l, pts[i - 1], pts[i]); commit('Brush stroke'); draw(); }, doodle: (pts) => { doodlePts = pts; finishDoodle(); }, set brushType(t) { brush.type = t; } };
+export const __lab = { addCharacter, addScene, addFlip, addComic, flipAdd, get doc() { return doc; }, get mode() { return mode; }, addText, addShape, add3D, addImages, addFrame, addSticker, exportImage, exportAnimation, useTemplate, setTool, setPanel, applyPreset, setTime, keyAll, select: (id) => { sel = id; refreshAll(); }, bucket, stroke: (pts) => { setTool('brush'); const l = paintLayer(); for (let i = 1; i < pts.length; i++) stroke(l, pts[i - 1], pts[i]); commit('Brush stroke'); draw(); }, doodle: (pts) => { doodlePts = pts; finishDoodle(); }, set brushType(t) { brush.type = t; } };

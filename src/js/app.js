@@ -508,6 +508,7 @@ const cmds = {
   pictureLab: () => openLab('picture'),
   designLab: () => openLab('design'),
   animLab: () => openLab('anim'),
+  cartoonLab: () => openLab('cartoon'),
   projectMaker: () => window.__openProjectMaker && window.__openProjectMaker(),
   lab3d: () => window.__open3DLab(),
   addSubtitle: addSubtitleAtPlayhead,

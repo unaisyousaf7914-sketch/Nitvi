@@ -522,7 +522,25 @@ export const MODULES = [
         tips: ['See-through WebM keeps transparency, so it works like a title on the Edit timeline.']
       },
       {
-        id: 'project-maker', title: 'Project Maker and social formats', minutes: 4, page: 'edit',
+        id: 'cartoon-lab', title: 'Cartoon Lab', minutes: 6, page: 'edit',
+        goal: 'Make a short cartoon with characters that talk.',
+        body: [
+          'Home → Cartoon Lab opens a ready scene: two characters in a park with a speech bubble. Press Space to play it.',
+          { list: [
+            'Characters: pick Boy, Girl, Grandpa, Kid, Queen, Alien, Teacher, Party or Random. Select one to change head, skin, eyes, hair, clothes, hat, glasses, beard and blush, and choose an expression and a pose (each pose shows a live preview).',
+            'Acting: characters blink and breathe on their own. Turn on Talking for a speaking mouth and Walking for a walk cycle; combine Walking with the Fly in preset to walk across the screen. Face other way flips the character.',
+            'Backgrounds: sunny park, city at sunset, starry night, beach, cozy room, outer space, snowy hills and classroom. Clouds drift, stars twinkle and waves move unless you tick Still.',
+            'Speech bubbles, thought bubbles, comic text and comic words (POW!, BOOM!, WOW!, ZAP!…).',
+            'Frame-by-frame: New flip-book layer, draw a frame, click + Frame, draw the next. Onion skin shows the previous frame in red and the next one in blue. 12 fps is the classic cartoon speed.',
+            'Cartoon effect: select any photo and tick Turn this photo into a cartoon for flat colors and ink lines.'
+          ] },
+          'Export ▸ MP4 (or see-through WebM / GIF). With a project open the cartoon goes straight into the Media Pool.'
+        ],
+        practice: 'Make a 5-second cartoon: two characters in the classroom, one talking with a speech bubble that pops in, and a WOW! at the end.',
+        tips: ['Keep each line of dialogue short and give the bubble 1–2 seconds per line so viewers can read it.']
+      },
+      {
+id: 'project-maker', title: 'Project Maker and social formats', minutes: 4, page: 'edit',
         goal: 'Get a finished first cut in one minute, in the right format.',
         body: [
           'Home → Project Maker asks three things: what you are making (YouTube, Shorts/Reels/TikTok, Facebook video or feed, X, WhatsApp Status, slideshow or cinematic film), your photos/videos and music, and a style. It creates the project at the right size and builds the edit: opening title, clips with fades and slow zooms on photos, a color look, music that fades out, and an end card.',

@@ -75,6 +75,7 @@ export async function showHome(h) {
     btn('image', 'Picture Lab', () => window.__openLab && window.__openLab('picture'), 'lab-btn lab-pic'),
     btn('design', 'Design Lab', () => window.__openLab && window.__openLab('design'), 'lab-btn lab-design'),
     btn('motion', 'Animation Lab', () => window.__openLab && window.__openLab('anim'), 'lab-btn lab-anim'),
+    btn('cartoon', 'Cartoon Lab', () => window.__openLab && window.__openLab('cartoon'), 'lab-btn lab-cartoon'),
     btn('wand', 'Project Maker', () => window.__openProjectMaker && window.__openProjectMaker(), 'lab-btn lab-maker'),
     btn('download', 'Free assets online', () => window.__openAssets && window.__openAssets('images'), 'lab-btn lab-assets'),
     el('div', { class: 'home-spacer' }),
@@ -121,7 +122,7 @@ export async function showHome(h) {
 
   // new project card
   const name = el('input', { id: 'homeName', type: 'text', placeholder: 'Project name', value: '' });
-  let chosen = RES[0][0];
+  let chosen = '7680x4320'; // 8K stays the default
   const resGrid = el('div', { class: 'res-grid' });
   RES.forEach(([v, label, ratio]) => {
     const [w, hgt] = v.split('x').map(Number);

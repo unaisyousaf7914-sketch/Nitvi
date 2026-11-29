@@ -1080,3 +1080,24 @@ button.danger { border-color: rgba(255, 61, 107, .5); color: #ff7a95; }
 .lab-tools > button { padding: 6px 1px 5px; gap: 1px; }
 .lab-tools > button .ico svg { width: 18px; height: 18px; }
 .lab-tools > button span:last-child { font-size: 9.5px; }
+
+/* ---------- Cartoon Lab ---------- */
+.lab-grid.chars { grid-template-columns: repeat(3, 1fr); }
+.lab-tile.chartile canvas { width: 64px; height: 64px; }
+.lab-tile.chartile .dice { font-size: 34px; height: 64px; display: grid; place-items: center; }
+.lab-grid.scenes { grid-template-columns: repeat(2, 1fr); }
+.lab-tile.scenetile { padding: 5px; }
+.lab-tile.scenetile canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; }
+.lab-grid.comics { grid-template-columns: repeat(4, 1fr); margin-top: 6px; }
+.lab-tile.comic { font-family: Impact, "Arial Black"; font-size: 15px; letter-spacing: .5px; border: 2px solid #2b1d2e; transform: rotate(-3deg); }
+.lab-tile.comic:hover { transform: rotate(0) scale(1.06); }
+.lab-grid.expr { grid-template-columns: repeat(4, 1fr); }
+.lab-grid.poses { grid-template-columns: repeat(3, 1fr); }
+.lab-tile.posetile canvas { width: 56px; height: 56px; }
+.char-hero { display: flex; gap: 10px; align-items: center; background: radial-gradient(circle at 40% 30%, #3a2f52, #1d1825 70%); border-radius: 12px; padding: 6px; }
+.char-hero canvas { width: 120px; height: 120px; flex: none; }
+.char-hero-btns { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.flip-counter { font-size: 15px; }
+.flip-strip { display: flex; gap: 4px; overflow-x: auto; padding: 4px 0; }
+.flip-thumb { width: 48px; height: 27px; border-radius: 4px; border: 2px solid transparent; cursor: pointer; flex: none; }
+.flip-thumb.on { border-color: #ff3d6b; }
